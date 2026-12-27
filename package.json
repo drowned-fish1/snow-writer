@@ -1,0 +1,26 @@
+{
+  "name": "snow-writer",
+  "version": "1.0.0",
+  "description": "雪地写字模拟器 · Snow Writer",
+  "license": "MIT",
+  "homepage": "https://drowned-fish1.github.io/snow-writer/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/drowned-fish1/snow-writer.git"
+  },
+  "scripts": {
+    "dev": "node scripts/serve.cjs",
+    "start": "node scripts/serve.cjs",
+    "build": "node scripts/build.cjs",
+    "benchmark": "node tests/benchmark.cjs",
+    "test": "npm run build && node tests/physics.test.cjs && node tests/test.cjs && node tests/camera.test.cjs"
+  },
+  "keywords": ["snow", "handwriting", "canvas", "simulation"],
+  "author": "drowned-fish1",
+  "type": "commonjs",
+  "devDependencies": {
+    "@tabler/icons": "^3.62.0",
+    "playwright": "^1.66.1"
+  },
+  "private": true
+}

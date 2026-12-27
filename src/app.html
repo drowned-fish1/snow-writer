@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#e0ebf6">
+  <meta name="description" content="在雪地上手写、画画，或输入一句祝福。回放指尖留下的雪痕，换个角度，把作品存成图片。">
+  <meta property="og:title" content="雪地写字 · Snow Writer">
+  <meta property="og:description" content="动动指尖，在雪里写一句想说的话。">
+  <meta property="og:image" content="https://drowned-fish1.github.io/snow-writer/docs/preview.jpg">
+  <meta property="og:image:alt" content="夕阳照在雪地上，雪里写着「见字如面」，旁边画了一颗心。">
+  <title>雪地写字 · Snow Writer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect rx='8' width='32' height='32' fill='%23216e9a'/%3E%3Cg stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' fill='none'%3E%3Cpath id='a' d='M16 4v24M12 7l4 4 4-4M12 25l4-4 4 4'/%3E%3Cuse href='%23a' transform='rotate(60 16 16)'/%3E%3Cuse href='%23a' transform='rotate(120 16 16)'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="src/ui/style.css">
+</head>
+<body>
+  <main aria-label="雪地写字模拟器">
+    <canvas id="surface" aria-label="雪地画布，拖动即可手写"></canvas>
+    <canvas id="draft" aria-hidden="true"></canvas>
+    <canvas id="fingertip" aria-hidden="true"></canvas>
+    <canvas id="cursor" aria-hidden="true"></canvas>
+
+    <header class="chrome">
+      <div id="brand">
+        <i data-icon="snowflake"></i>
+        <div><h1>雪地写字</h1><span lang="en">SNOW WRITER</span></div>
+      </div>
+      <div class="actions">
+        <button id="play" class="glass" aria-label="书写回放" title="回放指尖轨迹 (R)"><i data-icon="player-play"></i><span>书写回放</span></button>
+        <div class="glass history">
+          <button id="undo" title="撤销 (Ctrl + Z)" aria-label="撤销"><i data-icon="arrow-back-up"></i></button>
+          <button id="redo" title="重做 (Ctrl + Shift + Z)" aria-label="重做"><i data-icon="arrow-forward-up"></i></button>
+          <div class="divider"></div>
+          <button id="clear" title="清空雪地，可撤销" aria-label="清空雪地"><i data-icon="trash"></i><span>清空</span></button>
+        </div>
+        <button id="save" class="primary" title="保存为 PNG 图片 (Ctrl + S)" aria-label="保存图片">
+          <i data-icon="download"></i><span>保存图片</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace chrome">
+      <section class="glass panel" id="stamps" aria-label="选择图案" hidden>
+        <div class="heading"><h2>选择图案</h2><button class="close" aria-label="关闭图案选择"><i data-icon="x"></i></button></div>
+        <div class="choices">
+          <button data-stamp="heart"><i data-icon="heart"></i>爱心</button>
+          <button data-stamp="paw"><i data-icon="paw"></i>爪印</button>
+          <button data-stamp="kitty"><i data-icon="cat"></i>猫咪</button>
+          <button data-stamp="bloom"><i data-icon="flower"></i>小花</button>
+          <button data-stamp="twinkle"><i data-icon="sparkles"></i>闪光</button>
+          <button data-stamp="swirl"><i data-icon="curly-loop"></i>花线</button>
+          <button data-stamp="star"><i data-icon="star"></i>星星</button>
+          <button data-stamp="smile"><i data-icon="mood-smile"></i>笑脸</button>
+          <button data-stamp="moon"><i data-icon="moon"></i>月亮</button>
+          <button data-stamp="sun"><i data-icon="sun"></i>太阳</button>
+        </div>
+      </section>
+
+      <section class="glass panel" id="scene" aria-label="场景设置" hidden>
+        <div class="heading"><h2>场景</h2><button class="close" aria-label="关闭场景设置"><i data-icon="x"></i></button></div>
+        <div class="choices lights">
+          <button data-light="day" aria-pressed="true"><i data-icon="cloud"></i>阴天</button>
+          <button data-light="sunset" aria-pressed="false"><i data-icon="sunset"></i>夕照</button>
+          <button data-light="blue" aria-pressed="false"><i data-icon="moon"></i>蓝调</button>
+        </div>
+        <div class="choices snowpack" role="group" aria-label="积雪状态">
+          <button data-cover="thin" aria-pressed="true">薄雪</button>
+          <button data-cover="patchy" aria-pressed="false">斑驳</button>
+          <button data-cover="deep" aria-pressed="false">厚雪</button>
+        </div>
+        <div class="opt-row">
+          <label class="toggle">环境投影<input id="shadows" type="checkbox" checked></label>
+          <label class="toggle">显示手套<input id="showHand" type="checkbox" checked></label>
+        </div>
+        <div class="scene-roll">
+          <button id="shuffle" title="保留投影和笔迹，随机生成雪面"><i data-icon="refresh"></i>换雪面</button>
+          <button id="relight" title="保留雪面和笔迹，随机生成投影"><i data-icon="shadow"></i>换投影</button>
+        </div>
+      </section>
+
+      <section class="glass panel" id="angles" aria-label="调节视角" hidden>
+        <div class="heading">
+          <h2>视角</h2>
+          <button id="resetView" title="恢复俯视"><i data-icon="restore"></i>重置</button>
+          <button class="close" aria-label="关闭视角设置"><i data-icon="x"></i></button>
+        </div>
+        <div class="choices angle-options" role="group" aria-label="预设视角">
+          <button data-angle="top" aria-pressed="true">
+            <svg aria-hidden="true" viewBox="0 0 40 28"><path d="M7 3H33V25H7Z"/><path d="M20 3V25M7 14H33"/></svg>
+            俯视
+          </button>
+          <button data-angle="low" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 40 28"><path d="M10 6H30L37 23H3Z"/><path d="M20 6V23M7 13H33"/></svg>
+            斜俯
+          </button>
+          <button data-angle="left" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 40 28"><path d="M4 11L26 3L37 14L13 25Z"/><path d="M16 7L26 19M8 17L31 8"/></svg>
+            左侧
+          </button>
+          <button data-angle="right" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 40 28"><path d="M14 3L36 11L27 25L3 14Z"/><path d="M24 7L14 19M9 8L32 17"/></svg>
+            右侧
+          </button>
+        </div>
+        <div class="angle-ranges">
+          <label for="pitch">倾角</label>
+          <input type="range" id="pitch" min="0" max="48" value="0">
+          <output for="pitch" id="pitchValue">0°</output>
+          <label for="yaw">偏角</label>
+          <input type="range" id="yaw" min="-38" max="38" value="0">
+          <output for="yaw" id="yawValue">0°</output>
+        </div>
+      </section>
+
+      <form class="glass panel" id="compose" aria-label="添加文字" hidden>
+        <div class="heading">
+          <h2>添加文字</h2>
+          <button type="button" id="illustrate" aria-pressed="false" title="搭配手绘小画，第一行写名字，第二行写祝福"><i data-icon="cat"></i>配小画</button>
+          <button type="button" id="rescribe" title="保留内容，换个写法"><i data-icon="refresh"></i>重写</button>
+          <button type="button" class="close" aria-label="取消添加"><i data-icon="x"></i></button>
+        </div>
+        <textarea id="message" rows="2" maxlength="44" aria-label="文字内容" placeholder="写一句想说的话，拖动雪面调整位置…" autocomplete="off" spellcheck="false"></textarea>
+        <div class="ranges">
+          <label>大小<input id="size" type="range" min="35" max="120" value="91"></label>
+          <label>倾斜<input id="tilt" type="range" min="-36" max="36" value="-6"></label>
+        </div>
+        <div class="form-foot">
+          <div class="typefaces" aria-label="字形">
+            <button type="button" data-style="free" aria-pressed="true">手写</button>
+            <button type="button" data-style="ink" aria-pressed="false">行楷</button>
+            <button type="button" data-style="print" aria-pressed="false">工整</button>
+          </div>
+          <button type="submit" class="primary" id="place" disabled><i data-icon="check"></i>写在雪上</button>
+        </div>
+      </form>
+
+      <nav id="dock" class="glass" aria-label="雪地工具">
+        <div class="tools">
+          <button data-tool="pen" aria-pressed="true" title="在雪上自由书写 (B)"><i data-icon="pencil"></i>手写</button>
+          <button data-tool="text" aria-controls="compose" title="输入文字 (T)"><i data-icon="typography"></i>文字</button>
+          <button data-tool="stamp" aria-controls="stamps" title="选择图案 (P)"><i data-icon="heart"></i>图案</button>
+          <button data-tool="erase" title="擦掉笔迹 (E)"><i data-icon="eraser"></i>橡皮</button>
+        </div>
+        <div class="divider"></div>
+        <label class="brush">
+          <span><b id="width-label">笔触大小</b><output for="width" id="value">18 px</output></span>
+          <input id="width" type="range" min="6" max="52" value="18" aria-labelledby="width-label">
+        </label>
+        <div class="divider"></div>
+        <div class="tools">
+          <button id="environment" aria-controls="scene" aria-expanded="false" title="调整光线和环境"><i data-icon="sun"></i>场景</button>
+          <button id="camera" aria-controls="angles" aria-expanded="false" title="调整拍摄视角"><i data-icon="camera-rotate"></i>视角</button>
+        </div>
+      </nav>
+    </div>
+    <div class="corner">
+      <button id="focus" class="glass" title="隐藏工具 (F)" aria-label="隐藏工具"><i data-icon="maximize"></i><i data-icon="minimize"></i></button>
+    </div>
+    <section class="glass" id="transport" aria-label="书写回放控制" hidden>
+      <button id="pause" aria-label="暂停" title="暂停或继续 (空格)"><i data-icon="player-pause"></i><i data-icon="player-play"></i></button>
+      <progress id="progress" aria-label="书写进度" value="0" max="1"></progress>
+      <button id="pace" title="更改回放速度">1×</button>
+      <button id="showGlove" title="显示或隐藏手套" aria-label="显示手套"><i data-icon="hand-finger"></i></button>
+      <button id="stop" title="退出回放 (Esc)" aria-label="退出回放"><i data-icon="x"></i></button>
+    </section>
+    <div id="status" role="status" aria-live="polite"></div>
+    <div id="loading"><i data-icon="snowflake"></i>正在铺雪</div>
+  </main>
+  <script defer src="src/writing/handwriting.js"></script>
+  <script defer src="src/writing/doodles.js"></script>
+  <script defer src="src/writing/skeleton.js"></script>
+  <script defer src="src/writing/trajectory.js"></script>
+  <script defer src="src/physics/finger.js"></script>
+  <script defer src="src/render/camera.js"></script>
+  <script defer src="src/render/snow.js"></script>
+  <script defer src="src/render/export.js"></script>
+  <script defer src="src/render/glove.js"></script>
+  <script defer src="src/writing/marks.js"></script>
+  <script defer src="src/ui/history.js"></script>
+  <script defer src="src/ui/playback.js"></script>
+  <script defer src="src/ui/editor.js"></script>
+</body>
+</html>
