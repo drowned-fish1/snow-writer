@@ -230,7 +230,7 @@
     W = Math.round(w * ratio);
     H = Math.round(h * ratio);
     s = Math.max(Math.min(W / 1330, H / 790), Math.min(W / 720, H / 1350));
-    for (const layer of [surface, draft, $('fingertip')]) {
+    for (const layer of [surface, draft]) {
       layer.width = W;
       layer.height = H;
     }
@@ -248,11 +248,6 @@
     }
     $('loading').hidden = true;
     document.querySelector('main').inert = false;
-    if (window.requestIdleCallback)
-      requestIdleCallback(() => {
-        const scratch = document.createElement('canvas').getContext('2d');
-        paintFingertip(scratch, -200, -200, 8, 0, 0, light);
-      });
   }
   function undo() {
     if (stroke || editing || !undoStack.length) return;
@@ -320,7 +315,7 @@
     cursor.style.display = 'none';
   }
   function cursorAt(e) {
-    if (editing || e.pointerType === 'touch' || !snow || (stroke?.kind === 'pen' && $('showHand').checked)) {
+    if (editing || e.pointerType === 'touch' || !snow) {
       hideCursor();
       return;
     }
@@ -401,10 +396,6 @@
     const pad = a.size * 0.8 + 1;
     const bed = snow.pen.powder;
     snow.render(bed.dirty || [x0 - pad, y0 - pad, x1 + pad, y1 + pad].map((v) => v * ratio));
-    if (a.kind === 'pen' && !a.finished && $('showHand').checked) {
-      hideCursor();
-      snowPlayback.hand(bed.hand, light, 1, snow.camera);
-    }
   }
   function finishStroke() {
     if (!stroke) return;
@@ -414,7 +405,6 @@
     paintStroke();
     history(stroke);
     stroke = null;
-    snowPlayback.clearHand();
   }
   function pointerDown(e) {
     if (!snow || !e.isPrimary || e.button !== 0 || stroke || drag) return;
@@ -531,6 +521,15 @@
     document.body.classList.toggle('short-edit', !!editing && visible < 490);
     document.body.style.setProperty('--keyboard', inset + 'px');
   }
+  const themes = all('[data-theme]');
+  function chooseTheme(button) {
+    if (!button) {
+      const alternatives = themes.filter((b) => b.dataset.theme !== editing.theme);
+      button = alternatives[Math.floor(Math.random() * alternatives.length)];
+    }
+    editing.theme = button.dataset.theme;
+    press('[data-theme]', button);
+  }
   function beginEdit() {
     if (editing) return;
     panel('compose');
@@ -550,6 +549,7 @@
     };
     $('message').value = '';
     $('illustrate').setAttribute('aria-pressed', 'false');
+    $('themes').hidden = true;
     $('message').placeholder = '写一句想说的话，拖动雪面调整位置…';
     $('rescribe').disabled = true;
     $('tilt').value = editing.tilt;
@@ -681,9 +681,21 @@
   for (const b of all('.close')) b.onclick = closePanel;
   for (const input of all('input[type=range]')) input.addEventListener('input', () => rangeFill(input));
   listen('message', 'input', textChange);
+  for (const button of themes) {
+    button.onclick = () => {
+      chooseTheme(button);
+      updatePreview();
+    };
+  }
+  listen('shuffleTheme', 'click', () => {
+    chooseTheme();
+    updatePreview();
+  });
   listen('illustrate', 'click', () => {
     if (!editing) return;
     editing.illustrate = !editing.illustrate;
+    $('themes').hidden = !editing.illustrate;
+    if (editing.illustrate && !editing.theme) chooseTheme();
     $('illustrate').setAttribute('aria-pressed', String(editing.illustrate));
     $('message').placeholder = editing.illustrate
       ? '第一行写名字，第二行写祝福…'

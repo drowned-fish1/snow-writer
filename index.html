@@ -40,7 +40,6 @@ SOFTWARE.
   <main aria-label="雪地写字模拟器">
     <canvas id="surface" aria-label="雪地画布，拖动即可手写"></canvas>
     <canvas id="draft" aria-hidden="true"></canvas>
-    <canvas id="fingertip" aria-hidden="true"></canvas>
     <canvas id="cursor" aria-hidden="true"></canvas>
 
     <header class="chrome">
@@ -191,10 +190,7 @@ SOFTWARE.
           <button data-cover="patchy" aria-pressed="false">斑驳</button>
           <button data-cover="deep" aria-pressed="false">厚雪</button>
         </div>
-        <div class="opt-row">
-          <label class="toggle">环境投影<input id="shadows" type="checkbox" checked></label>
-          <label class="toggle">显示手套<input id="showHand" type="checkbox" checked></label>
-        </div>
+        <label class="toggle">环境投影<input id="shadows" type="checkbox" checked></label>
         <div class="scene-roll">
           <button id="shuffle" title="保留投影和笔迹，随机生成雪面"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
   <path stroke="none" d="M0 0h24v24H0z" fill="none" />
@@ -259,14 +255,12 @@ SOFTWARE.
       <form class="glass panel" id="compose" aria-label="添加文字" hidden>
         <div class="heading">
           <h2>添加文字</h2>
-          <button type="button" id="illustrate" aria-pressed="false" title="搭配手绘小画，第一行写名字，第二行写祝福"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <button type="button" id="illustrate" aria-pressed="false" aria-controls="themes" title="给文字配一组手绘小画"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
   <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-  <path d="M20 3v10a8 8 0 1 1 -16 0v-10l3.432 3.432a7.963 7.963 0 0 1 4.568 -1.432c1.769 0 3.403 .574 4.728 1.546l3.272 -3.546" />
-  <path d="M2 16h5l-4 4" />
-  <path d="M22 16h-5l4 4" />
-  <path d="M11 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-  <path d="M9 11v.01" />
-  <path d="M15 11v.01" />
+  <path d="M3 21v-4a4 4 0 1 1 4 4h-4" />
+  <path d="M21 3a16 16 0 0 0 -12.8 10.2" />
+  <path d="M21 3a16 16 0 0 1 -10.2 12.8" />
+  <path d="M10.6 9a9 9 0 0 1 4.4 4.4" />
 </svg>配小画</button>
           <button type="button" id="rescribe" title="保留内容，换个写法"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
   <path stroke="none" d="M0 0h24v24H0z" fill="none" />
@@ -280,6 +274,21 @@ SOFTWARE.
 </svg></button>
         </div>
         <textarea id="message" rows="2" maxlength="44" aria-label="文字内容" placeholder="写一句想说的话，拖动雪面调整位置…" autocomplete="off" spellcheck="false"></textarea>
+        <div id="themes" role="group" aria-label="小画主题" hidden>
+          <button type="button" data-theme="cat">猫咪</button>
+          <button type="button" data-theme="bunny">小兔</button>
+          <button type="button" data-theme="snowman">雪人</button>
+          <button type="button" data-theme="moon">星月</button>
+          <button type="button" data-theme="whale">小鲸</button>
+          <button type="button" data-theme="flower">花枝</button>
+          <button type="button" id="shuffleTheme" aria-label="随机换一组小画" title="随机换一组小画"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+  <path d="M18 4l3 3l-3 3" />
+  <path d="M18 20l3 -3l-3 -3" />
+  <path d="M3 7h3a5 5 0 0 1 5 5a5 5 0 0 0 5 5h5" />
+  <path d="M21 7h-5a4.978 4.978 0 0 0 -3 1m-4 8a4.984 4.984 0 0 1 -3 1h-3" />
+</svg></button>
+        </div>
         <div class="ranges">
           <label>大小<input id="size" type="range" min="35" max="120" value="91"></label>
           <label>倾斜<input id="tilt" type="range" min="-36" max="36" value="-6"></label>
@@ -370,13 +379,6 @@ SOFTWARE.
 </svg></button>
       <progress id="progress" aria-label="书写进度" value="0" max="1"></progress>
       <button id="pace" title="更改回放速度">1×</button>
-      <button id="showGlove" title="显示或隐藏手套" aria-label="显示手套"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-  <path d="M8 13v-8.5a1.5 1.5 0 0 1 3 0v7.5" />
-  <path d="M11 11.5v-2a1.5 1.5 0 1 1 3 0v2.5" />
-  <path d="M14 10.5a1.5 1.5 0 0 1 3 0v1.5" />
-  <path d="M17 11.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47" />
-</svg></button>
       <button id="stop" title="退出回放 (Esc)" aria-label="退出回放"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
   <path stroke="none" d="M0 0h24v24H0z" fill="none" />
   <path d="M18 6l-12 12" />
@@ -402,13 +404,13 @@ SOFTWARE.
   </main>
   <script defer src="src/writing/handwriting.js"></script>
   <script defer src="src/writing/doodles.js"></script>
+  <script defer src="src/writing/illustrations.js"></script>
   <script defer src="src/writing/skeleton.js"></script>
   <script defer src="src/writing/trajectory.js"></script>
   <script defer src="src/physics/finger.js"></script>
   <script defer src="src/render/camera.js"></script>
   <script defer src="src/render/snow.js"></script>
   <script defer src="src/render/export.js"></script>
-  <script defer src="src/render/glove.js"></script>
   <script defer src="src/writing/marks.js"></script>
   <script defer src="src/ui/history.js"></script>
   <script defer src="src/ui/playback.js"></script>

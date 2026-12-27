@@ -39,7 +39,7 @@
     if (name === 'paw') paw(ctx);
     else {
       ctx.translate(-50, -50);
-      const shape = snowDoodle(name);
+      const shape = name === 'moon' || name === 'star' ? null : snowDoodle(name);
       if (shape)
         SnowFinger.script(ctx, shape, name === 'swirl' ? 5 : 6.8, 1257 + Math.round(angle * 100), true);
       if (name === 'heart') SnowFinger.script(ctx, snowGlyph('♡'), 10, 1729 + Math.round(angle * 100));
@@ -198,13 +198,15 @@
     ctx.scale(scale, scale);
     ctx.translate(-360, -240);
     const n = lines.length;
+    const cat = !action.theme || action.theme === 'cat';
     for (let row = 0; row < n; row++) {
       const top = n === 2 && row === 0;
       const chars = lines[row];
       const slots = chars.map((ch) => advance(ch) / 104);
       const len = slots.reduce((a, b) => a + b, 0);
-      const spacing = Math.min(top ? 86 : 77, (top ? 285 : 316) / len, 195 / n);
-      const xc = top ? 308 : 335;
+      const maxWidth = cat ? (top ? 285 : 316) : 327;
+      const spacing = Math.min(n === 1 ? 104 : top ? 86 : 77, maxWidth / len, 195 / n);
+      const xc = cat ? (top ? 308 : 335) : (top ? 340 : 353);
       let left = -len * spacing * 0.5;
       const yc = n === 1 ? 233 : n === 2 ? (top ? 180 : 283) : 230 + ((row - (n - 1) * 0.5) * 195) / n;
       for (let j = 0; j < chars.length; j++) {
@@ -213,11 +215,11 @@
         left += slots[j] * spacing;
         if (!ch.trim()) continue;
         const size = spacing / 100;
-        const pitch = top ? -0.224 : -0.14;
+        const pitch = cat ? (top ? -0.224 : -0.14) : (top ? -0.094 : -0.077);
         // Keep the upper row light enough for complex names. The last
         // stroke of the lower row usually sweeps up as the wrist turns.
         const strokeCount = snowGlyph(ch)?.split('M').length - 1 || 0;
-        const width = top ? 3.66 : strokeCount > 11 ? 4.68 : 6.18;
+        const width = top && (cat || strokeCount > 10) ? 3.66 : strokeCount > 11 ? 4.68 : 6.18;
         const aspect = ch === '魏' ? 1.094 : ch === '重' ? 0.824 : top ? 0.995 : 1.029;
         const lean = style === 'print' ? 0 : 1;
         contact(ctx, (size * scale) / (1.84 * unit));
@@ -236,28 +238,8 @@
         );
       }
     }
-    const ornaments = [
-      ['kisses', 109, 122, 89, 34, 4.74],
-      ['babyghost', 12, 237, 133, 93, 3.2],
-      ['impcat', 473, 106, 198, 159, 4.02],
-      ['sunnysmile', 160, 300, 94, 126, 3.4],
-      ['curlarrow', 363, 337, 233, 70, 3.36],
-    ];
-    for (const [motif, x0, y0, rw, rh, line] of ornaments) {
-      ctx.save();
-      ctx.translate(x0 + jitter() * 4, y0 + jitter() * 4);
-      ctx.scale(rw / 100, rh / 100);
-      SnowFinger.script(
-        ctx,
-        snowDoodle(motif),
-        (line * 100) / Math.sqrt(rw * rh),
-        (rand() * 4294967296) >>> 0,
-        true,
-      );
-      const accents = snowDoodle(motif + 'Eyes');
-      if (accents) SnowFinger.script(ctx, accents, (6.9 * 100) / Math.sqrt(rw * rh), seed ^ 8071, true);
-      ctx.restore();
-    }
+    contact(ctx, scale / (1.84 * unit));
+    snowIllustration(ctx, action.theme, seed);
     ctx.restore();
   }
   function message(ctx, w, h, action, unit) {

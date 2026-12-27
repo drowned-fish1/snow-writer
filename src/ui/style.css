@@ -179,7 +179,6 @@ header {
 .brush span,
 #dock,
 .heading,
-.opt-row,
 .form-foot,
 .ranges,
 .typefaces,
@@ -530,13 +529,12 @@ h2 {
   border-color: #30669b;
   box-shadow: 0 0 0 2px #fff inset;
 }
-.opt-row {
-  justify-content: space-between;
-  margin: 20px 3px;
-}
 .toggle {
   cursor: pointer;
-  gap: 12px;
+  justify-content: space-between;
+  padding: 0 5px;
+  min-height: 38px;
+  font-size: 14px;
 }
 .toggle input {
   appearance: none;
@@ -601,6 +599,46 @@ h2 {
 #illustrate svg {
   width: 17px;
   height: 17px;
+}
+#themes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) 36px;
+  margin: 10px 0 -3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #eaf1f9;
+}
+#themes button {
+  height: 34px;
+  padding: 0;
+  border-radius: 9px;
+  font-size: 13px;
+  color: #365575;
+}
+#themes button[aria-pressed='true'] {
+  color: #174e85;
+  background: white;
+  font-weight: 600;
+  box-shadow: 0 1px 4px #17395e26;
+}
+#themes #shuffleTheme {
+  color: #1b5e9a;
+}
+#shuffleTheme svg {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 360px) {
+  #themes button {
+    font-size: 12px;
+  }
+}
+.short-edit #themes {
+  margin: 4px 0 0;
+  padding: 1px;
+}
+.short-edit #themes button {
+  height: 28px;
 }
 #message {
   display: block;
@@ -961,9 +999,6 @@ h2 {
     height: 53px;
     gap: 3px;
   }
-  .opt-row {
-    margin: 10px 3px;
-  }
   .scene-roll {
     padding-top: 8px;
   }
@@ -1100,15 +1135,6 @@ body.short-edit .typefaces button {
     overflow-y: auto;
   }
 }
-#scene .opt-row {
-  gap: 18px;
-}
-#scene .toggle {
-  gap: 8px;
-  flex: 1;
-  justify-content: center;
-  font-size: 14px;
-}
 /* Keep the light and surface controls below the part being compared. */
 #scene .lights button {
   height: 44px;
@@ -1134,7 +1160,6 @@ body.short-edit .typefaces button {
     margin-bottom: -6px;
   }
   #scene .snowpack,
-  #scene .opt-row,
   #scene .scene-roll {
     margin: 0;
   }
@@ -1157,9 +1182,8 @@ body.short-edit .typefaces button {
   #angles:not([hidden]) ~ #dock .brush {
     display: none;
   }
-  #scene .opt-row {
-    margin: 12px 0;
-    gap: 8px;
+  #scene .toggle {
+    margin: 4px 0;
   }
   #scene .snowpack {
     margin-top: 9px;
@@ -1225,10 +1249,6 @@ body.short-edit .typefaces button {
 #progress::-webkit-progress-value {
   background: var(--blue);
 }
-#showGlove[aria-pressed='true'] {
-  color: #175998;
-  background: #deecff;
-}
 #pause:not(.paused) svg + svg,
 #pause.paused svg:first-child {
   display: none;
@@ -1265,7 +1285,6 @@ body.short-edit .typefaces button {
     gap: 4px;
   }
   #scene .toggle {
-    gap: 4px;
     font-size: 13px;
   }
 }

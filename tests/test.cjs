@@ -42,16 +42,8 @@ async function check(browser) {
   };
   await shot('desktop');
   const start = await hash();
-  // Exercise the transport against the visible scene and hand overlay.
-  // The solver must reconstruct the exact picture with or without the hand.
+  // Playback shows the snow alone and must reconstruct each stroke exactly.
   const progress = () => page.locator('#progress').evaluate((bar) => bar.value);
-  const handVisible = () =>
-    page.locator('#fingertip').evaluate((canvas) => {
-      const context = canvas.getContext('2d');
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-      for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) return true;
-      return false;
-    });
   await click('#play');
   await page.waitForSelector('#transport', { state: 'visible' });
   await page.waitForFunction(() => document.querySelector('#progress').value > 0.04);
@@ -61,29 +53,23 @@ async function check(browser) {
   assert.equal(await page.locator('#pause').getAttribute('aria-label'), '继续');
   const partial = await hash();
   assert.notEqual(partial, start);
-  assert(await handVisible());
-  await click('#showGlove');
-  assert.equal(await handVisible(), false);
-  await click('#showGlove');
-  assert(await handVisible());
-  assert.equal(await progress(), paused, 'Pausing freezes playback through overlay changes');
-  assert.equal(await hash(), partial, 'Changing the overlay must not disturb the snow');
+  assert(await page.locator('#cursor').isHidden(), 'The brush cursor stays hidden during playback');
   await click('#pace');
   assert.equal(await page.textContent('#pace'), '0.5×');
+  assert.equal(await progress(), paused, 'Changing speed while paused must not advance playback');
+  assert.equal(await hash(), partial, 'A paused frame should remain unchanged');
   await click('#pause');
   await page.waitForFunction((p) => document.querySelector('#progress').value > p, paused);
   await click('#stop');
   assert(await page.locator('#transport').isHidden());
-  assert.equal(await handVisible(), false);
   assert.equal(await hash(), start, 'Stopping must restore the original surface');
   await click('#play');
   await click('#pace');
   assert.equal(await page.textContent('#pace'), '2×');
   await page.waitForSelector('#transport', { state: 'hidden', timeout: 45000 });
   assert.equal(await progress(), 1);
-  assert.equal(await handVisible(), false);
   assert.equal(await hash(), start, 'The last frame must match the original surface');
-  console.log('Playback, pause, glove, speed, stop and completion OK');
+  console.log('Playback, pause, speed, stop and completion OK');
   await click('#clear');
   const blank = await hash();
   assert.notEqual(start, blank);

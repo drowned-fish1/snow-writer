@@ -103,7 +103,7 @@ function measure() {
   window.addEventListener('pointermove', (e) => {
     const sample = measurements.get(e);
     if (!sample) return;
-    // Enqueued after the application's own animation callback (incl. glove).
+    // Enqueued after the application's own animation callback.
     requestAnimationFrame(() => {
       sample.toDraw = now() - sample.start;
       requestAnimationFrame(() => {
@@ -137,7 +137,7 @@ async function run(browser) {
     page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     );
-  // Two real drags across the default scene. Keep the glove at its default setting.
+  // Two real drags across the default scene.
   for (const y of [240, 555]) {
     await page.mouse.move(290, y);
     await page.mouse.down();
@@ -157,7 +157,6 @@ async function run(browser) {
     return {
       ...window.bench,
       canvas: [c.width, c.height],
-      glove: document.querySelector('#showHand').checked,
       total: performance.now(),
     };
   });
@@ -192,7 +191,7 @@ async function run(browser) {
     const base = prev?.[key]?.median;
     table[key] = base ? { ...row, old: base, 'delta%': round(100 * (row.median / base - 1)) } : row;
   }
-  console.log(label, 'ms', raw.canvas, 'glove', raw.glove, 'duration', round(raw.total / 1000), 's');
+  console.log(label, 'ms', raw.canvas, 'duration', round(raw.total / 1000), 's');
   console.table(table);
   console.log(
     'light handlers',
