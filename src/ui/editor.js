@@ -23,6 +23,7 @@
     light = 'day',
     weather = 'off',
     cover = 'thin',
+    material = 'natural',
     seed = rollScene(),
     shadowSeed = rollScene(),
     selector = null;
@@ -34,6 +35,7 @@
     s,
     ratio,
     stroke = null,
+    pointer = null,
     drag = null,
     frame = 0,
     done = 0;
@@ -213,6 +215,7 @@
   }
   function redraw() {
     snow = new Snow(surface, s, seed, cover, shadowSeed);
+    snow.data.material = material;
     cache = new SnowHistory(snow);
     snow.light = light;
     snow.shadows = $('shadows').checked;
@@ -375,7 +378,8 @@
       ctx.globalCompositeOperation = 'source-over';
     } else {
       ctx.beginPath();
-      const scale = stroke?.kind === 'pen' ? 0.258 + 0.88 * Math.pow(last(stroke.points)[2], 0.79) : 1;
+      const contact = stroke?.kind === 'pen' ? snow.pen.powder.hand?.contactScale : undefined;
+      const scale = Math.max(0.24, contact ?? 1);
       ctx.arc(side, side, size * scale, 0, Math.PI * 2);
       ctx.lineWidth = 5;
       ctx.strokeStyle = '#fff9';
@@ -408,6 +412,7 @@
     const pad = a.size * 0.8 + 1;
     const bed = snow.pen.powder;
     snow.render(bed.dirty || [x0 - pad, y0 - pad, x1 + pad, y1 + pad].map((v) => v * ratio));
+    if (pointer && a.kind === 'pen' && !a.finished) cursorAt(pointer);
   }
   function finishStroke() {
     if (!stroke) return;
@@ -417,6 +422,7 @@
     paintStroke();
     history(stroke);
     stroke = null;
+    pointer = null;
   }
   function pointerDown(e) {
     if (!snow || !e.isPrimary || e.button !== 0 || stroke || drag) return;
@@ -460,6 +466,7 @@
       return;
     }
     surface.setPointerCapture(e.pointerId);
+    pointer = e;
     stroke = {
       kind: tool,
       size,
@@ -476,7 +483,8 @@
   }
   function pointerMove(e) {
     if (!e.isPrimary) return;
-    cursorAt(e);
+    if (stroke?.kind === 'pen') pointer = e;
+    else cursorAt(e);
     if (drag) {
       const [mx, my] = coordinates(e);
       if (drag.x === mx && drag.y === my && !drag.shifted) return;
@@ -509,6 +517,7 @@
       if (Math.hypot(x - p[0], y - p[1]) > 1) sample(stroke, e);
     }
     finishStroke();
+    if (e.type === 'pointerup') cursorAt(e);
   }
 
   function setBase() {
@@ -835,6 +844,26 @@
     snow.setShadows(shadowSeed);
     snow.render();
   });
+  const materialHints = {
+    natural: $('materialHint').textContent,
+    powder: '轻划也能陷进去，沟边的松雪会滑落',
+    wet: '拖动稍有阻力，转弯抬手容易粘成团',
+    frozen: '快划留浅痕，慢写或重压划破硬壳',
+  };
+  for (const b of all('[data-material]'))
+    b.onclick = () => {
+      if (material === b.dataset.material || stroke || editing || snowPlayback.playing) return;
+      material = b.dataset.material;
+      press('[data-material]', b);
+      $('materialHint').textContent = materialHints[material];
+      // Retain the same terrain, shadows and gesture history. Re-solve each
+      // contact against the selected material, including any buried strokes.
+      snow.data.material = material;
+      cache = new SnowHistory(snow);
+      snow.camera.back = null;
+      replay();
+      scheduleSnow();
+    };
   for (const b of all('[data-cover]'))
     b.onclick = () => {
       if (cover === b.dataset.cover) return;

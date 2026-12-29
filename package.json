@@ -13,7 +13,7 @@
     "start": "node scripts/serve.cjs",
     "build": "node scripts/build.cjs",
     "benchmark": "node tests/benchmark.cjs",
-    "test": "npm run build && node tests/physics.test.cjs && node tests/test.cjs && node tests/camera.test.cjs && node tests/illustrations.test.cjs && node tests/video.test.cjs && node tests/weather.test.cjs"
+    "test": "npm run build && node tests/physics.test.cjs && node tests/test.cjs && node tests/camera.test.cjs && node tests/illustrations.test.cjs && node tests/video.test.cjs && node tests/weather.test.cjs && node tests/materials.test.cjs"
   },
   "keywords": ["snow", "handwriting", "canvas", "simulation"],
   "author": "drowned-fish1",

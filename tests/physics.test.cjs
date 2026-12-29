@@ -268,3 +268,43 @@ for (const scale of [1, 5 / 3]) {
   const drop = sum(snow.depth);
   assert(Math.abs(drop - sum(snow.heaps) - sum(snow.packed) - snow.outflow) < 1e-5 * drop);
 }
+
+// Hold load, path and backing resolution fixed. Measure the physical
+// response before any lighting is applied, even on a fully flat bed.
+function materialStroke(material, load, supported = true) {
+  const snow = bed();
+  Object.assign(snow.field, { supported, material });
+  if (supported) snow.field.height.fill(2.7);
+  const path = { ...line(68, 130, 332, 130, load), radius: 6 };
+  const half = Math.floor(path.targets.length / 2);
+  snow.feed({ ...path, targets: path.targets.slice(0, half) }, true, false);
+  const lag = path.targets[half - 1][0] - snow.hand.x;
+  snow.feed({ ...path, targets: path.targets.slice(half) }, false, true);
+  const one = section(snow);
+  let peak = 0, exposed = 0;
+  for (let i = 0; i < N; i++) {
+    const rise = snow.heaps[i] - snow.depth[i];
+    peak = Math.max(peak, rise);
+    if (rise < -2.1) exposed++;
+  }
+  const fraction = sum(snow.heaps) / sum(snow.depth);
+  const retained = sum(snow.depth) - sum(snow.heaps) - sum(snow.packed) - snow.outflow;
+  assert(Math.abs(retained) < 1e-5 * sum(snow.depth), material + ' mass balance');
+  snow.feed(path, true, true);
+  return { ...one, peak, fraction, exposed, lag, retraced: section(snow).depth };
+}
+
+const softCut = materialStroke('powder', 0.45);
+const stickyCut = materialStroke('wet', 0.45);
+const scratch = materialStroke('frozen', 0.45);
+const broken = materialStroke('frozen', 0.94);
+assert(softCut.depth > 2 * stickyCut.depth && softCut.width > stickyCut.width);
+assert(stickyCut.peak > 1.6 * softCut.peak && stickyCut.fraction > 2 * softCut.fraction);
+assert(stickyCut.lag > softCut.lag + 3, 'Sticky snow should drag behind a moving input');
+assert(scratch.depth > 0 && scratch.depth < 0.5 * scratch.retraced, 'Retracing breaks through the scratch');
+assert(scratch.exposed === 0 && broken.exposed > 500, 'Only a strong pass reaches the base of the crust');
+for (const material of ['powder', 'wet', 'frozen']) {
+  const deep = materialStroke(material, 0.94, false);
+  assert(deep.depth > 2.7, 'Deep snow should not stop at the thin support');
+}
+console.log('Powder slip, wet adhesion, fracture, retracing and mass balance OK');

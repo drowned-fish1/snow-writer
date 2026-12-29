@@ -4,6 +4,15 @@
 (() => {
   const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
   const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  // Response of the moving contact patch. Values are relative to the
+  // reference pad, not calibrated mechanical coefficients. A wet pad drags
+  // an increasing load, while fine powder slips around both flanks.
+  const response = {
+    natural: { width: 1, spring: 135, damping: 1.79, follow: 0.42, shear: 1, slope: 1, roughness: 1 },
+    powder: { width: 1.18, spring: 166, damping: 1.7, follow: 0.68, shear: 0.42, slope: 0.45, roughness: 0.8 },
+    wet: { width: 1, spring: 94, damping: 1.93, follow: 0.23, shear: 2.5, slope: 1.41, roughness: 0.74 },
+    frozen: { width: 0.8, spring: 104, damping: 1.79, follow: 0.42, shear: 2.1, slope: 1, roughness: 1.65 },
+  };
   // Wind and thaw affect a patch much larger than a single grain. Interpolate
   // in bed coordinates so all strokes encounter the same changes in adhesion.
   function bondAt(a, b, seed) {
@@ -77,6 +86,7 @@
     deposit(x, y, vx, vy, radius, amount, stretch) {
       if (amount <= 0) return;
       const { w, h, heaps, field } = this;
+      const shard = field.material === 'frozen';
       const size = Math.ceil(radius * Math.max(stretch, 1) * 1.32);
       const side = 2 * size + 1;
       if (this.fragment.length < side * side) this.fragment = new Float32Array(side * side);
@@ -96,14 +106,18 @@
           const u = (dx * vx + dy * vy) / stretch,
             v = dy * vx - dx * vy;
           let d = 1 - u * u - v * v;
+          // A chip of crust retains its faces instead of rounding as it rolls.
+          if (shard)
+            d = 1 - Math.max(Math.abs(u + 0.24 * v), Math.abs(v - 0.21 * u), 0.74 * Math.abs(u - v));
           if (d > -0.53 && a >= 0 && b >= 0 && a < w && b < h) {
-            d += clamp(
+            const irregularity = clamp(
               field.chop[i] * 0.0056 + field.crumb[i] * 0.0043 + (field.grain[i] / 255 - 0.5) * 0.31,
               -0.53,
               0.53,
             );
+            d += irregularity * (shard ? 0.4 : 1);
           }
-          shape[k] = d > 0 ? Math.sqrt(d) * (0.71 + 0.29 * d) : 0;
+          shape[k] = d > 0 ? (shard ? 0.57 + 0.43 * d : Math.sqrt(d) * (0.71 + 0.29 * d)) : 0;
           total += shape[k];
         }
       }
@@ -158,7 +172,11 @@
           0.006 * field.chop[j] +
           (0.22 * this.depth[j]) / (field.supported ? field.height[j] + 0.2 * unit : f.r),
       );
-      const size = Math.max(1.05 * unit, Math.cbrt(mass * (1.78 + 0.87 * noise)));
+      let spread = 1.78 + 0.87 * noise;
+      if (field.material === 'frozen') spread = 0.76 + noise * 0.5;
+      if (field.material === 'wet') spread = 0.84 + noise * 0.4;
+      if (field.material === 'powder') spread = 3.7 + noise;
+      const size = Math.max(1.05 * unit, Math.cbrt(mass * spread));
       const offset = radius * (1.28 - 0.31 * slump) + size * (0.31 + 0.47 * noise);
       const shift = final ? radius * (0.58 + 0.61 * lateral) : radius * (0.28 - 0.69 * lateral);
       const mainX = x + nx * offset + ux * shift,
@@ -188,8 +206,8 @@
       const collapse = ease((supportLoss - 0.45) / 0.37);
       const inner = 0.055 * ease((slump - 0.87) / 0.13) * (1 - collapse);
       const slide = collapse * (0.11 + 0.12 * lateral);
-      const split = 0.11 + 0.25 * lateral;
-      const chip = 0.055 + 0.085 * noise;
+      const split = field.material === 'wet' ? 0.065 + 0.13 * lateral : 0.11 + 0.25 * lateral;
+      const chip = field.material === 'wet' ? 0.038 : 0.055 + 0.085 * noise;
       this.deposit(
         mainX,
         mainY,
@@ -253,6 +271,7 @@
     relax(x, y, reach, passes, spacing = 1) {
       const { w, h, depth, heaps } = this;
       const { height, chop } = this.field;
+      const slope = (response[this.field.material] || response.natural).slope;
       const left = Math.max(spacing, Math.floor(x - reach)),
         right = Math.min(w - 1 - spacing, Math.ceil(x + reach));
       const top = Math.max(spacing, Math.floor(y - reach)),
@@ -269,7 +288,7 @@
             if (free < 0.025) continue;
             const z = height[i] + free - depth[i];
             const cohesion = this.field.supported ? clamp(0.43 + 0.007 * chop[i], 0.04, 0.83) : 0;
-            const limit = spacing * (0.78 + chop[i] * 0.004 + cohesion) + Math.min(0.35, free * 0.026);
+            const limit = spacing * slope * (0.78 + chop[i] * 0.004 + cohesion) + Math.min(0.35, free * 0.026);
             const diff = z - limit;
             const a = Math.max(0, diff - height[i - spacing] - heaps[i - spacing] + depth[i - spacing]);
             const b = Math.max(0, diff - height[i + spacing] - heaps[i + spacing] + depth[i + spacing]);
@@ -293,7 +312,9 @@
     // is unilateral. The surface can resist the tip, but it cannot pull on it.
     contact(f, final = false) {
       const { w, h, unit, heaps, depth, packed } = this;
-      const { height, drift, crumb, chop, supported } = this.field;
+      const { height, drift, crumb, chop, supported, material } = this.field;
+      const frozen = material === 'frozen', wet = material === 'wet', powder = material === 'powder';
+      const pad = response[material] || response.natural;
       const { x, y, r, sink, roll } = f;
       const sx = x - f.lastX,
         sy = y - f.lastY,
@@ -301,10 +322,12 @@
       const pushed = Math.min(1, length / (0.135 * r));
       const ux = sx / (length || 1),
         uy = sy / (length || 1);
-      const R = r * (0.978 + 0.095 * clamp(sink / r, 0, 1.35));
+      const R = r * (0.978 + 0.095 * clamp(sink / r, 0, 1.35)) * pad.width;
       // The soft shoulder of a real fingertip presses the upper grains over
       // a wider area than the portion of the pad that reaches the support.
-      const skirt = supported ? 1 + Math.min(2.44, 0.86 + (5.9 * unit) / R) : 1;
+      let skirt = supported ? 1 + Math.min(2.44, 0.86 + (5.9 * unit) / R) : 1;
+      if (frozen) skirt = 1.34;
+      if (wet) skirt = Math.min(2.06, skirt);
       const stride = R * Math.max(1.38, skirt * 1.2) + 1;
       const u0 = Math.max(0, Math.floor(x - stride)),
         u1 = Math.min(w, Math.ceil(x + stride));
@@ -320,9 +343,16 @@
       const inv = 1 / R;
       const cap = clamp(((local - base) * inv) / 1.03, 0, 1);
       const lip = supported ? Math.sqrt(cap * (2 - cap)) : 1;
+      // The editor can show the current contact size, even when a stationary
+      // pointer pushes through the crust without sending another move event.
+      f.contactScale = (R / r) * Math.sqrt(cap * (2 - cap));
       const zone = coverAt(x / unit, y / unit, this.bondSeed);
-      const cohesion = ease((zone - 0.33 + drift[mid] * 0.0015 + chop[mid] * 0.00065) / 0.325);
-      const bonding = supported ? 0.27 + 0.66 * Math.sqrt(cohesion) : 0.12 + 0.3 * cohesion;
+      const localBond = ease((zone - 0.33 + drift[mid] * 0.0015 + chop[mid] * 0.00065) / 0.325);
+      const cohesion = wet ? 0.58 + 0.42 * localBond : powder ? 0.18 * localBond : localBond;
+      let bonding = supported ? 0.27 + 0.66 * Math.sqrt(cohesion) : 0.12 + 0.3 * cohesion;
+      if (frozen) bonding = 0.77 + 0.2 * cohesion;
+      if (powder) bonding = 0.04 + 0.11 * localBond;
+      if (wet) bonding = 0.79 + 0.19 * localBond;
       // Test the undisturbed leading edge before the pad erases the evidence
       // of an older furrow. An unsupported front can break well below capacity.
       const ahead = clamp(Math.floor(y + uy * R), 0, h - 1) * w + clamp(Math.floor(x + ux * R), 0, w - 1);
@@ -352,7 +382,7 @@
           const along = dx * si + dy * co,
             across = dx * co - dy * si;
           const n2 = across * across + along * along * 0.775;
-          if (supported && lift > 0 && n2 < skirt * skirt && height[i] > 0) {
+          if (supported && lift > 0 && n2 < skirt * skirt && height[i] > 0 && (!frozen || f.broken)) {
             const compaction = clamp(
               0.22 + 0.0014 * chop[i] + 0.0012 * drift[i] - 0.039 * along,
               0.055,
@@ -372,7 +402,7 @@
           if (n2 > 1.37) continue;
           // Uneven yield at the boundary, with a smoother compressed floor.
           const resistanceNoise = drift[i] * 0.00154 + chop[i] * 0.00232 + crumb[i] * 0.00071;
-          const radial = n2 * (1 + resistanceNoise * (0.32 + 0.98 * n2));
+          const radial = n2 * (1 + resistanceNoise * (0.32 + 0.98 * n2) * pad.roughness);
           if (radial >= 1) continue;
           const rawFloor =
             base +
@@ -383,7 +413,11 @@
           let floor = rawFloor;
           if (supported) {
             const stick = crumb[i] * 0.0063 + chop[i] * 0.0083 + drift[i] * 0.0036;
-            const residue = unit * Math.max(0, stick - 0.24 - 0.21 * f.load - (0.115 * packed[i]) / unit);
+            // A dusting of dry grains at the bottom survives a light pass.
+            // Greater pressure or another stroke clears this film.
+            const residue = powder
+              ? unit * Math.max(0, 0.65 + 0.27 * stick - 0.36 * f.load - 0.067 * packed[i] / unit)
+              : unit * Math.max(0, stick - 0.24 - 0.21 * f.load - (0.115 * packed[i]) / unit);
             floor = Math.max(rawFloor, residue);
           }
           const snowTop = height[i] - depth[i] + heaps[i];
@@ -400,7 +434,12 @@
             0.2,
             0.83,
           );
-          const crush = supported ? 0.985 - 1.04 * cohesion * fracture : 0.92 - 0.69 * cohesion * fracture;
+          let crush = supported ? 0.985 - 1.04 * cohesion * fracture : 0.92 - 0.69 * cohesion * fracture;
+          // Harder patches separate in plates. In weaker patches the crust
+          // crumbles in place and leaves little material along the edge.
+          if (frozen) crush = f.broken ? 0.88 - localBond * (0.35 + 0.35 * fracture) : 0.88;
+          if (powder) crush = 0.91 - 0.18 * fracture;
+          if (wet) crush = 0.56 - (0.18 + 0.29 * localBond) * fracture;
           const crushed = crush * intact;
           const squeezed = loose * (0.046 + 0.12 * (1 - cohesion));
           const stuck = bonding * (intact - crushed + 0.74 * (loose - squeezed));
@@ -498,6 +537,16 @@
             const strength = bondAt(Math.floor(x / unit), Math.floor(y / unit), this.bondSeed);
             f.release = r * r * scale * (4.6 + 13.8 * strength);
             f.runout = r * (4.3 + 5.8 * strength);
+            if (frozen) {
+              f.release *= 0.18 + 0.22 * localBond;
+              f.runout *= 0.35 + 0.29 * localBond;
+            } else if (wet) {
+              f.release *= 1.48;
+              f.runout *= 1.57;
+            } else if (powder) {
+              f.release *= 0.14;
+              f.runout *= 0.24;
+            }
           }
           f.carried += pickup;
           f.centroidX += x * pickup;
@@ -556,6 +605,7 @@
         release: 0,
         runout: 0,
         crossing: false,
+        broken: false,
         dragX: 0,
         dragY: 0,
         reaction: 0,
@@ -565,6 +615,29 @@
       if (load > 0) this.advance(first, 0.029);
     }
 
+    // Probe ahead of the pad so the scratch under the finger cannot break
+    // its own crust on the next step. Older scratches weaken a second pass.
+    crust(f, load, speed, pull) {
+      const { w, h, unit, field } = this;
+      const lead = (1.06 * f.r) / Math.max(speed, f.r);
+      const x = clamp(Math.floor(f.x + lead * f.vx), 0, w - 1);
+      const y = clamp(Math.floor(f.y + lead * f.vy), 0, h - 1);
+      const i = x + w * y;
+      const layer = field.supported ? field.height[i] + 0.15 * unit : f.r;
+      const damage = ease((this.depth[i] - this.heaps[i]) / (0.28 * layer));
+      const bond = coverAt(2.6 * x / unit, 2.6 * y / unit, this.bondSeed);
+      const yieldLoad = 0.436 + 0.16 * bond + 0.00077 * field.chop[i] - 0.29 * damage;
+      const push = load - 0.5 * pull - 0.12 * f.reaction;
+      // A propagating fracture requires less force than the initial break.
+      f.broken = push > yieldLoad - (f.broken ? 0.115 : 0);
+      if (!f.broken) {
+        const skin = field.supported ? Math.min(f.datum, f.r * 0.68) : f.r * 0.44;
+        return skin * clamp(0.86 * push - 0.048, -0.13, 0.44);
+      }
+      if (!field.supported) return f.r * (push * 0.95 - 0.14);
+      return f.datum * clamp(1.93 * push, 0, 1) + f.r * clamp(0.41 * push - 0.162, -0.1, 0.38);
+    }
+
     // Damped spring attached to the hand in all three axes. Limit both the
     // time step and the travel per step so even a very fast swipe is swept.
     advance(target, seconds) {
@@ -572,6 +645,9 @@
         r = f.r;
       const [x0, y0, p0, a0] = f.target;
       const [x, y, p, a] = target;
+      const { material, supported } = this.field;
+      const pad = response[material] || response.natural;
+      const frozen = material === 'frozen', wet = material === 'wet', powder = material === 'powder';
       const len = Math.hypot(x - x0, y - y0);
       const dt = Math.max(len / (r * 175), clamp(seconds || 0, 0.001, 0.15));
       const count = Math.max(1, Math.ceil(dt / 0.0038), Math.ceil(len / (r * 0.22)));
@@ -584,16 +660,29 @@
           fy = y0 + (y - y0) * u,
           load = p0 + (p - p0) * u;
         f.roll += (a0 + (a - a0) * u - f.roll) * Math.min(1, 48 * h);
-        const k = 135,
-          damp = 1.79 * k;
-        const ax = (fx - f.x - f.dragX * r) * k * k - damp * (f.vx - 0.42 * vxTarget);
-        const ay = (fy - f.y - f.dragY * r) * k * k - damp * (f.vy - 0.42 * vyTarget);
+        const burden = wet && f.release ? Math.min(1, f.carried / f.release) : 0;
+        const k = frozen && f.broken ? 145 : pad.spring - 16 * burden,
+          damp = pad.damping * k;
+        const shear = pad.shear * r;
+        const ax = (fx - f.x - f.dragX * shear) * k * k - damp * (f.vx - pad.follow * vxTarget);
+        const ay = (fy - f.y - f.dragY * shear) * k * k - damp * (f.vy - pad.follow * vyTarget);
         f.vx += ax * h;
         f.vy += ay * h;
         const speed = Math.hypot(f.vx, f.vy);
         const pull = Math.min(0.215, speed / (r * 420));
         let demand = r * (load * 1.22 - 0.068 - f.reaction - pull * 0.74);
-        if (this.field.supported) {
+        if (frozen) demand = this.crust(f, load, speed, pull);
+        else if (powder) {
+          const push = load - 0.23 * f.reaction - 0.18 * pull;
+          demand = supported
+            ? f.datum * clamp(push * 2.12, 0, 1) + r * clamp(0.51 * push - 0.133, -0.18, 0.56)
+            : r * (1.53 * push - 0.03);
+        } else if (wet) {
+          const push = load - 0.69 * f.reaction - 0.65 * pull - 0.045 * burden;
+          demand = supported
+            ? f.datum * clamp(push * 1.47, 0, 1) + r * clamp(0.55 * push - 0.204, -0.036, 0.49)
+            : r * (1.09 * push - 0.05);
+        } else if (supported) {
           // First cross the porous layer, then turn vertical overtravel into
           // pad compression. Only the soft tip can deform below the datum.
           const push = load - f.reaction * 0.66 - pull * 0.47;

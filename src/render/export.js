@@ -88,7 +88,7 @@
       }
     }
 
-    const data = { supported: bed.supported, baseTone: bed.baseTone };
+    const data = { supported: bed.supported, baseTone: bed.baseTone, material: bed.material };
     for (const name of ['height', 'grain', 'drift', 'crumb', 'chop', 'texture', 'substrate', 'shade']) {
       const src = bed[name];
       data[name] = new src.constructor(W * H);

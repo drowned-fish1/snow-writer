@@ -398,7 +398,12 @@
       const empty = blank ? new Uint8Array(W * H) : null;
       const pressed = empty || this.pen.powder.depth,
         heaps = empty || this.pen.powder.heaps;
-      const { height, drift, crumb, chop, supported } = this.data;
+      const { height, drift, crumb, chop, supported, material } = this.data;
+      // Template impressions have no trajectory. Vary the width and the
+      // breakup of the pressed edge, keeping the same underlying silhouette.
+      const powder = material === 'powder', wet = material === 'wet', frozen = material === 'frozen';
+      const spread = powder ? 1.29 : frozen ? 0.74 : wet ? 0.95 : 1;
+      const bank = powder ? 0.54 : wet ? 1.48 : frozen ? 0.83 : 1;
       for (let y = 0; y < h; y++) {
         let k = y * w,
           i = (y + top) * W + left;
@@ -410,12 +415,12 @@
             // A hard stop prevents removal of material below the support.
             let surface = height[i] - offset;
             if (d[k] < 19 * s) {
-              const local = s * Math.max(0.24, 1 - alpha[k * 4] / 255);
-              const q = d[k] / local + drift[i] * 0.006 + chop[i] * 0.009 + crumb[i] * 0.007;
+              const local = s * spread * Math.max(0.24, 1 - alpha[k * 4] / 255);
+              const q = d[k] / local + drift[i] * 0.006 + chop[i] * 0.009 + crumb[i] * (frozen ? 0.013 : 0.007);
               if (q < 1) surface = Math.min(surface, height[i] * smooth((q + 1.45) / 2.45));
               else
                 surface +=
-                  local * (1 - smooth(Math.abs(q - 3) / 4.8)) * (0.95 + chop[i] * 0.009 + crumb[i] * 0.004);
+                  bank * local * (1 - smooth(Math.abs(q - 3) / 4.8)) * (0.95 + chop[i] * 0.009 + crumb[i] * 0.004);
             }
             z[k] = Math.max(0, surface);
             cut[k] = clamp((height[i] - z[k]) / (height[i] + 0.08 * s));
@@ -442,14 +447,14 @@
             chunks = chop[i] / 100,
             grit = crumb[i] / 100;
           // Compacted core, steep finger wall and a broken-up bank of snow.
-          const local = s * Math.max(0.24, 1 - alpha[k * 4] / 255);
+          const local = s * spread * Math.max(0.24, 1 - alpha[k * 4] / 255);
           const u = d[k] / local + slow * 1.56 + chunks * 0.93 + grit * 0.73;
           const pit = 1 - smooth((u + 7.5) / 8.4);
           const rim = 1 - smooth(Math.abs(u - 2.05 - chunks * 0.65) / (5.4 + chunks * 1.9));
           const debris = Math.max(0, 1 - Math.abs(u - 4.6) / 12.5);
           const bits = debris * Math.max(0, grit * 0.74 + chunks * 0.73 - 0.26);
           const pressure = 1 + 0.18 * slow + 0.085 * chunks;
-          const value = -8.9 * pit * pressure + rim * (1.9 + chunks * 1.37 + grit * 0.97) + bits * 6.0;
+          const value = -8.9 * pit * pressure + bank * (rim * (1.9 + chunks * 1.37 + grit * 0.97) + bits * 6.0);
           cut[k] = pit;
           z[k] = height[i] + local * (value + pit * (grit * 0.65 + chunks * 0.49));
           if (indent > 0) {
@@ -495,7 +500,11 @@
         supported,
         texture,
         substrate,
+        material,
       } = this.data;
+      const powder = material === 'powder', wet = material === 'wet', frozen = material === 'frozen';
+      const rounding = frozen ? 0.42 : wet ? 0.87 : powder ? 1.14 : 1;
+      const extinction = powder ? 1.3 : wet ? 0.74 : frozen ? 0.89 : 1;
 
       // Fresh powder crumbles into small rounded facets. Relax only disturbed
       // cells. The undisturbed field and the shaft of each trench stay sharp.
@@ -508,7 +517,7 @@
           // A cleared spot stays clear. The higher, loose material around
           // the cut has room to settle and round off.
           const crumble = supported ? Math.min(1, heaps[pixel] / s) : 0;
-          d[k] = z[k] + (f + g) * (0.9 - (supported ? 0.83 : 0.37) * cut[k]) * (1 - 0.51 * crumble) - 1024;
+          d[k] = z[k] + (f + g) * rounding * (0.9 - (supported ? 0.83 : 0.37) * cut[k]) * (1 - 0.51 * crumble) - 1024;
         }
       }
       for (let y = 1; y < h - 1; y++) {
@@ -521,7 +530,7 @@
       const blur = H >= 12 ? Math.max(1, Math.round(s * 0.65)) : 0;
       // At interactive resolution a full one-pixel blur would erase small
       // clumps. Scale the optical filter with the sampling interval.
-      const tap = Math.min(0.22, 0.13 * s);
+      const tap = Math.min(0.22, (powder ? 0.168 : frozen ? 0.102 : 0.13) * s);
       const center = 1 - 2 * tap;
       const crop = [x0, y0, x1 - x0, y1 - y0];
       x0 = Math.max(0, x0 - blur);
@@ -682,7 +691,7 @@
             // The optical column comes from the actual bed, including fallen
             // clumps. A bare pixel has no residual powder to light up.
             const q = base / s;
-            const optical = q * Math.max(0.56, 1 + 0.1 * grit * textureStrength + 0.027 * loose);
+            const optical = q * extinction * Math.max(0.56, 1 + 0.1 * grit * textureStrength + 0.027 * loose);
             t = 1 / (1 + optical * (1.75 + 1.7 * optical));
             // Squeezing a final thin film into the substrate increases
             // transmission. Do not apply that response to untouched snow.
@@ -695,6 +704,32 @@
               const rise = tmp[k + step] - tmp[k - step];
               const lip = Math.max(0, 0.59 * tmp[k - step] + 0.41 * tmp[k - 2 * step] - tmp[k]);
               albedo += (sunset ? 0.62 : blue ? 0.77 : 1) * (11.3 * rise - 16.4 * lip + 2.7 * tmp[k]);
+            }
+          }
+          // A dry surface scatters broadly. On slush and crust a small part
+          // of the sky reflects in the facets facing the light. Derive this
+          // from slopes in the displaced surface, including the banks.
+          let sheen = 0;
+          if (powder) {
+            albedo += 4.8 - detail * 0.39 + loose * 3.5 + depth * 6.4;
+          } else if (wet || frozen) {
+            const dx = (z[X + 1 < w ? k + 1 : k] - z[X ? k - 1 : k]) * 0.5;
+            const dy = (z[Y + 1 < h ? k + w : k] - z[Y ? k - w : k]) * 0.5;
+            const slope = dx * vx + dy * vy;
+            const cross = dx * vy - dy * vx;
+            const target = sunset ? 0.69 : 0.41;
+            const miss = (slope - target) ** 2 + cross * cross;
+            const micro = clamp(0.49 + 0.004 * chop[i] + 0.29 * grit + 0.32 * g);
+            const reflected = source * (1 - shadeFactor) * (0.25 + 0.75 * d[k]);
+            if (wet) {
+              // Capillary water darkens compressed patches. On the cleared
+              // bed a narrow sheen survives even where no powder is left.
+              albedo += -3.1 - detail * 0.29 - 9 * depth + chop[i] * 0.042 - rough * 1.4;
+              sheen = reflected * (micro * 52 / (1 + 23 * miss) ** 2 + t * (3 + 6 * micro));
+            } else {
+              albedo += -1.8 - detail * 0.54 + 0.039 * drift[i] + 1.7 * loose;
+              const chips = clamp(0.13 + depth + loose);
+              sheen = reflected * (0.4 + chips) * (34 + 66 * micro) / (1 + 62 * miss) ** 2;
             }
           }
           const weight = 1 - t;
@@ -711,13 +746,13 @@
             (1 - 0.28 * bare - 0.156 * depth);
           const glint = source * (1 - 0.94 * shadeFactor) * (0.26 + 0.74 * d[k]) * (1 - 0.58 * bare);
           pix[o++] =
-            weight * (sky[0] * skylight + sun[0] * key + albedo) +
+            weight * (sky[0] * skylight + sun[0] * key + albedo) + sheen +
             t * (floor * (blue ? 0.75 : 0.97) + glint * (sunset ? 28 : blue ? 11 : 10));
           pix[o++] =
-            weight * (sky[1] * skylight + sun[1] * key + albedo) +
+            weight * (sky[1] * skylight + sun[1] * key + albedo) + sheen * (sunset ? 0.8 : 1) +
             t * (floor * (blue ? 1.06 : 1.19) + glint * (sunset ? 16 : blue ? 14 : 11));
           pix[o++] =
-            weight * (sky[2] * skylight + sun[2] * key + albedo) +
+            weight * (sky[2] * skylight + sun[2] * key + albedo) + sheen * (sunset ? 0.57 : 1) +
             t * (floor * (sunset ? 1.42 : 1.73 - 0.27 * bare) + glint * (sunset ? 8 : blue ? 17 : 13));
           pix[o++] = 255;
         }

@@ -10,6 +10,16 @@
 
 这是二维网格上的分层高度场，能在浏览器中局部更新。模型未解算三维雪粒的全部运动、融化、再冻结、复杂的手部关节或完整的光谱传输。手写和线条图案经过指尖模型。爪印和印刷、行楷等轮廓字形采用模板压印，回放时整块出现。个别字从系统字体提取骨架，笔顺可能与现实书写不同。
 
+## 同一条轨迹在不同雪质上的变化
+
+雪层决定下方有没有硬底、原本有多厚。雪质决定指尖碰到雪后的运动和雪的去向。切换雪质时，编辑器保留初始地形、投影、角度和手势，清除旧的模拟缓存，再按顺序计算每次接触和覆雪。切回原雪质可以还原原来的效果。
+
+- **粉雪**容易压实，指尖能很快跟上输入。接触范围宽，散落的雪只能维持较缓的坡度，轻划时沟底还会留下一层浮雪。
+- **湿雪**模拟能捏成团的湿润积雪。更多的雪会黏在指尖前方，随着携带量增加，跟随速度下降。转弯、超载或抬起时，雪团脱落，能撑起较陡的沟边。
+- **冻雪**模拟表面有一层脆壳的雪。指尖在前方探测未扰动的雪和旧划痕。压力足够大时，接触点下陷并剥落带棱角的碎片。裂口继续扩展所需的压力比初次破壳低，重复划过旧痕也更容易破开。
+
+[`finger.js`](../src/physics/finger.js) 中的 `response` 控制接触宽度、跟随速度、阻尼、侧向阻力和堆雪坡度。[`snow.js`](../src/render/snow.js) 根据剩余厚度和局部坡面处理散射、透光和反光。三种预设均为交互近似，未求解水在孔隙中的流动或冰壳内部的裂纹传播。模板压印没有手势信息，只改变压印边界、堆雪和光照。
+
 ## 飘雪与回填
 
 [`weather.js`](../src/render/weather.js) 在镜头前绘制随风飘动的雪花，远近不同的雪花有不同的速度和虚焦程度。单独开启飘雪只改变画面。保存图片时取当前一帧，录制视频时把雪面和飘雪合成到单独的画布上。
@@ -19,6 +29,9 @@
 这里用周围平整的雪面作为相对高度基准。飘过镜头的每一片雪花没有单独追踪落点，自动覆雪间隔也只控制演示节奏，无法换算成实际降雪量。
 
 ## 研究参考
+
+- [Fierz 等，The International Classification for Seasonal Snow on the Ground](https://www.geobotany.org/library/pubs/FierzeC2009_snow_classif_UNESCO.pdf) 将湿度、硬度和雪粒类型分开描述。这里把雪质和雪层独立设置，方便控制变量。
+- [Snow Institute，Physical properties of snow](https://www.snow.institute/physical-properties-of-snow/?lang=en) 介绍了少量液态水对雪粒黏结的作用，以及湿雪再冻结形成硬壳的过程。湿雪预设对应易成团的状态，不涵盖饱水雪泥。
 
 - [Perovich，Light reflection and transmission by a temperate snow cover](https://www.cambridge.org/core/journals/journal-of-glaciology/article/light-reflection-and-transmission-by-a-temperate-snow-cover/846E2D56FD160E17ACC746867DD4A2F8) 在黑色平台上测量了不同厚度雪层的反射和透射。这里用剩余覆盖量决定底色的可见度。曲线按参考图调整，未套用实测厚度。
 - [Warren，Optical properties of snow](https://agupubs.onlinelibrary.wiley.com/doi/10.1029/RG020i001p00067) 讨论雪的散射与云层对入射光的影响。程序分别处理天空光、方向光和局部遮挡，阴天使用较柔和的照明。

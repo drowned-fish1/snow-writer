@@ -1153,8 +1153,21 @@ body.short-edit .typefaces button {
   width: 19px;
   height: 19px;
 }
-#scene .snowfall {
+.snow-setting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 5px;
+  font-weight: 500;
+}
+#materialHint {
   align-self: center;
+  margin: 0;
+  padding: 0 5px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 #stamps .choices {
   display: grid;
@@ -1162,7 +1175,7 @@ body.short-edit .typefaces button {
   row-gap: 9px;
 }
 .snowpack {
-  margin-top: 14px;
+  flex: 1;
   border-radius: 14px;
   padding: 3px;
   background: #e8eff7;
@@ -1176,12 +1189,6 @@ body.short-edit .typefaces button {
   box-shadow: 0 1px 3px #315d8b26;
 }
 @media (max-height: 480px) {
-  .snowpack {
-    margin-top: 7px;
-  }
-  .snowpack button {
-    height: 29px;
-  }
   #scene,
   #angles,
   #stamps {
@@ -1213,11 +1220,8 @@ body.short-edit .typefaces button {
     grid-column: 1/-1;
     margin-bottom: -6px;
   }
-  #scene .snowpack,
   #scene .scene-roll {
     margin: 0;
-  }
-  #scene .scene-roll {
     padding: 0;
     border: 0;
   }
@@ -1239,8 +1243,13 @@ body.short-edit .typefaces button {
   #scene .toggle {
     margin: 4px 0;
   }
-  #scene .snowpack {
+  .snow-setting {
     margin-top: 9px;
+  }
+  #materialHint {
+    margin-top: 4px;
+    padding-left: 46px;
+    font-size: 12px;
   }
   #scene .lights {
     gap: 5px;
@@ -1421,7 +1430,7 @@ body.short-edit .typefaces button {
     padding: 8px 14px 12px;
   }
 }
-@media (min-width: 540px) and (max-width: 679px) and (max-height: 499px) {
+@media (min-width: 540px) and (max-width: 679px) and (max-height: 570px) {
   #scene:not([hidden]) {
     width: min(622px, 100vw - 24px);
     display: grid;
@@ -1434,7 +1443,7 @@ body.short-edit .typefaces button {
     margin-bottom: -4px;
   }
   #scene .toggle,
-  #scene .snowpack,
+  #scene .snow-setting,
   #scene .scene-roll,
   #scene .accumulation {
     margin: 0;
@@ -1442,5 +1451,28 @@ body.short-edit .typefaces button {
   #scene .scene-roll {
     padding: 0;
     border: 0;
+  }
+  #materialHint {
+    margin: 0;
+    padding-left: 5px;
+  }
+}
+@media (min-width: 680px) and (max-height: 404px) {
+  #scene:not([hidden]) {
+    row-gap: 7px;
+    padding-block: 6px 10px;
+  }
+  #scene .snowpack button,
+  #scene .lights button {
+    height: 32px;
+  }
+}
+@media (max-width: 539px) and (max-height: 559px) {
+  #scene:not([hidden]) ~ #dock {
+    display: none;
+  }
+  #scene {
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
   }
 }

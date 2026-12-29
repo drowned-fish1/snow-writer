@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://github.com/drowned-fish1/snow-writer/archive/refs/heads/main.zip">离线版</a> ·
   <a href="#怎么写">怎么写</a> ·
+  <a href="#同一笔换三种雪质">雪质对比</a> ·
   <a href="#看新雪盖住笔迹">积雪对比</a> ·
   <a href="docs/how-it-works.md">模拟原理</a> ·
   <a href="#english">English</a>
@@ -67,6 +68,21 @@
 
 </details>
 
+## 同一笔，换三种雪质
+
+在「场景 → 雪质」里切换，原来的手势会在同一块地面上重新算一遍。上排是同一句话，下排用相同的速度和压力变化划线。看横线从左到右怎样变深，再看转弯处的积雪。
+
+[![粉雪容易下陷，湿雪在拐弯处成团，冻雪由浅痕突然变成细而深的沟](docs/materials.jpg)](docs/materials.jpg)
+
+| 雪质 | 试试这样写 |
+| --- | --- |
+| 自然（默认） | 拉一条长横，经过软硬不同的区域，看看哪里积起雪团 |
+| 粉雪 | 轻轻快划，笔道较宽，沟底会剩一层薄薄的浮雪 |
+| 湿雪 | 画个圈再急转弯，指尖会拖着雪走，在转弯和抬手处落下成团的雪 |
+| 冻雪 | 先快划一道细痕，再沿原路慢慢描，看看硬壳在哪里破开 |
+
+四种雪质都可以搭配薄雪、斑驳和厚雪。压感笔直接使用压力读数，普通鼠标和无压感触屏会根据速度、转弯和停顿估算力度。按住不动也会逐渐加力。手感通过笔迹跟随、下陷和推雪表现，设备不会产生实际阻力。
+
 ## 看新雪盖住笔迹
 
 同一幅「想你了」，同一个角度。留意「你」字右下角的点和爱心的两侧，浅处已经断开时，深处还能看到沟底。
@@ -101,14 +117,14 @@ npm run dev
 | 命令 | 用途 |
 | --- | --- |
 | `npm run build` | 生成入口页面及可独立分发的 `dist` 目录 |
-| `npm test` | 验证书写、配小画、飘雪与回填、回放、触屏、视角和图片与视频导出 |
+| `npm test` | 验证雪质、书写、配小画、飘雪与回填、回放、触屏、视角和图片与视频导出 |
 | `npm run benchmark` | 测量加载、切换光照、撤销和手写耗时，结果保存在 `output/benchmark` |
 
 [模拟原理、代码结构与研究参考](docs/how-it-works.md)
 
 ## English
 
-[**Try Snow Writer in your browser**](https://drowned-fish1.github.io/snow-writer/). Draw in the snow with a mouse, finger or stylus. Type a greeting, choose one of six hand-drawn themes and watch fresh snow settle into the strokes. Save a PNG from your favorite angle or export a silent replay as MP4 or WebM in supported browsers. Everything runs locally. For offline use, unzip the project and open `index.html` with the `src` folder beside it.
+[**Try Snow Writer in your browser**](https://drowned-fish1.github.io/snow-writer/). Draw with a mouse, finger or stylus. Switch between powder, wet snow and a frozen crust to see how the same strokes change. Type a greeting, choose one of six hand-drawn themes and watch fresh snow settle into the lettering. Save a PNG from your favorite angle or export a silent replay as MP4 or WebM in supported browsers. Everything runs locally. For offline use, unzip the project and open `index.html` with the `src` folder beside it.
 
 ## 许可证
 

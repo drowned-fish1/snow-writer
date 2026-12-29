@@ -66,15 +66,31 @@
           <button data-light="sunset" aria-pressed="false"><i data-icon="sunset"></i>夕照</button>
           <button data-light="blue" aria-pressed="false"><i data-icon="moon"></i>蓝调</button>
         </div>
-        <div class="choices snowpack" role="group" aria-label="积雪状态">
-          <button data-cover="thin" aria-pressed="true">薄雪</button>
-          <button data-cover="patchy" aria-pressed="false">斑驳</button>
-          <button data-cover="deep" aria-pressed="false">厚雪</button>
+        <div class="snow-setting">
+          <span id="coverLabel">雪层</span>
+          <div class="choices snowpack" role="group" aria-labelledby="coverLabel">
+            <button data-cover="thin" aria-pressed="true">薄雪</button>
+            <button data-cover="patchy" aria-pressed="false">斑驳</button>
+            <button data-cover="deep" aria-pressed="false">厚雪</button>
+          </div>
         </div>
-        <div class="choices snowpack snowfall" role="group" aria-label="飘雪强度">
-          <button data-weather="off" aria-pressed="true">不飘雪</button>
-          <button data-weather="light" aria-pressed="false">小雪</button>
-          <button data-weather="heavy" aria-pressed="false">大雪</button>
+        <div class="snow-setting">
+          <span id="materialLabel">雪质</span>
+          <div class="choices snowpack" role="group" aria-labelledby="materialLabel" aria-describedby="materialHint">
+            <button data-material="natural" aria-pressed="true">自然</button>
+            <button data-material="powder" aria-pressed="false">粉雪</button>
+            <button data-material="wet" aria-pressed="false">湿雪</button>
+            <button data-material="frozen" aria-pressed="false">冻雪</button>
+          </div>
+        </div>
+        <p id="materialHint" aria-live="polite">软硬相间，笔画边偶尔积起小雪团</p>
+        <div class="snow-setting">
+          <span id="weatherLabel">飘雪</span>
+          <div class="choices snowpack" role="group" aria-labelledby="weatherLabel">
+            <button data-weather="off" aria-pressed="true">不飘雪</button>
+            <button data-weather="light" aria-pressed="false">小雪</button>
+            <button data-weather="heavy" aria-pressed="false">大雪</button>
+          </div>
         </div>
         <div class="accumulation">
           <label class="toggle" title="闲置时让新雪逐层盖住笔迹，撤销可恢复"><span>自动积雪</span><input id="autoSnow" type="checkbox"></label>
@@ -166,7 +182,7 @@
         </label>
         <div class="divider"></div>
         <div class="tools">
-          <button id="environment" aria-controls="scene" aria-expanded="false" title="调整光线和环境"><i data-icon="sun"></i>场景</button>
+          <button id="environment" aria-controls="scene" aria-expanded="false" title="调整雪质、光线和环境"><i data-icon="sun"></i>场景</button>
           <button id="camera" aria-controls="angles" aria-expanded="false" title="调整拍摄视角"><i data-icon="camera-rotate"></i>视角</button>
         </div>
       </nav>
