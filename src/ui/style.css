@@ -147,6 +147,7 @@ header {
   display: flex;
   gap: 11px;
   align-items: center;
+  white-space: nowrap;
   text-shadow: 0 1px 8px #f6faff73;
 }
 #brand svg {
@@ -1347,6 +1348,9 @@ body.short-edit .typefaces button {
   .clips button {
     width: 34px;
     height: 35px;
+  }
+  header {
+    gap: 6px;
   }
   .actions {
     gap: 5px;

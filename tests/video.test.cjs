@@ -80,6 +80,16 @@ async function check(browser) {
   await click('#play');
   assert(await page.locator('#pause').isVisible());
   await click('#stop');
+  for (const width of [320, 355, 375, 386, 390, 414, 680]) {
+    await page.setViewportSize({ width, height: 844 });
+    const fits = await page.evaluate(() => {
+      const title = document.querySelector('#brand h1');
+      const actions = document.querySelector('.actions').getBoundingClientRect();
+      return title.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(title).lineHeight)) &&
+        title.getBoundingClientRect().right < actions.left && actions.right <= innerWidth;
+    });
+    assert(fits, 'Title and video controls must fit on one line at ' + width + 'px');
+  }
   assert.deepEqual(errors, []);
   console.log(type, frames.w, frames.h, frames.time.toFixed(2), 's, playback and cancel OK');
 }
