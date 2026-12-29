@@ -21,6 +21,7 @@
   let tool = 'pen',
     stamp = 'heart',
     light = 'day',
+    weather = 'off',
     cover = 'thin',
     seed = rollScene(),
     shadowSeed = rollScene(),
@@ -36,6 +37,7 @@
     drag = null,
     frame = 0,
     done = 0;
+  let snowTimer, fade;
   let noteTimer,
     resizeTimer,
     previewTimer,
@@ -128,6 +130,8 @@
   }
   function refresh() {
     $('play').disabled = !!editing || isEmpty();
+    $('record').disabled = $('play').disabled;
+    $('settle').disabled = isEmpty();
     $('undo').disabled = !!editing || !undoStack.length;
     $('redo').disabled = !!editing || !redoStack.length;
     $('clear').disabled = !!editing || isEmpty();
@@ -160,8 +164,10 @@
     undoStack.push(action);
     redoStack.length = 0;
     refresh();
+    scheduleSnow();
   }
   function maskCommand(pen, action, from) {
+    if (action.kind === 'settle') return settleSnow(snow, action.seeds);
     if (action.replace) {
       if (pen === snow.pen) snow.clear();
       else pen.clearRect(0, 0, W, H);
@@ -190,7 +196,7 @@
     snow.render();
     refresh();
   }
-  function playWriting() {
+  function playWriting(record = false) {
     if (!snow || stroke || editing || isEmpty() || snowPlayback.playing) return;
     closePanel();
     hideCursor();
@@ -203,7 +209,7 @@
       }
       if (a.replace) break;
     }
-    snowPlayback.start(snow, undoStack.slice(i), maskCommand, replay);
+    snowPlayback.start(snow, undoStack.slice(i), maskCommand, replay, { record, notify });
   }
   function redraw() {
     snow = new Snow(surface, s, seed, cover, shadowSeed);
@@ -215,7 +221,11 @@
     replay();
   }
   function init() {
-    if (snowPlayback.playing) snowPlayback.stop(true);
+    fade?.cancel();
+    if (snowPlayback.playing) {
+      if (snowPlayback.recording) notify('画面尺寸改变，已取消录制', 2300);
+      snowPlayback.stop(true);
+    }
     clearTimeout(previewTimer);
     if (stroke) finishStroke();
     hideCursor();
@@ -252,6 +262,7 @@
   function undo() {
     if (stroke || editing || !undoStack.length) return;
     closePanel();
+    if (last(undoStack).kind === 'settle') stopAccumulation();
     cache.remember(last(undoStack));
     redoStack.push(undoStack.pop());
     cache.lights.clear();
@@ -266,6 +277,7 @@
     cache.lights.clear();
     if (!cache.restore(last(undoStack))) replay();
     else refresh();
+    scheduleSnow();
   }
 
   function closePanel() {
@@ -545,7 +557,7 @@
       x: 0.5,
       y: defaultY(),
       seed: Date.now() >>> 0,
-      replace: onlyDemo(),
+      replace: undoStack[0]?.kind === 'demo' && undoStack.every((a) => a.kind === 'demo' || a.kind === 'settle'),
     };
     $('message').value = '';
     $('illustrate').setAttribute('aria-pressed', 'false');
@@ -638,7 +650,9 @@
     $('save').disabled = true;
     try {
       notify('正在生成高清图片…', 6500);
+      const addFlakes = snowWeather.exposure();
       const photo = await exportSnowPhoto(snow);
+      addFlakes(photo);
       const blob = await new Promise((resolve) => photo.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('PNG encoding failed');
       const link = document.createElement('a');
@@ -675,6 +689,7 @@
     b.onclick = () => {
       if (light === b.dataset.light) return;
       light = b.dataset.light;
+      snowWeather.set(weather, light);
       press('[data-light]', b);
       cache.changeLight(light);
     };
@@ -719,6 +734,74 @@
   });
   listen('focus', 'click', focusView);
   listen('environment', 'click', () => panel('scene'));
+  // Falling flakes and accumulation are independent. Changes made while the
+  // user is away from the canvas never destroy an undo or redo boundary.
+  function scheduleSnow() {
+    clearTimeout(snowTimer);
+    if (!$('autoSnow').checked || document.hidden || isEmpty()) return;
+    snowTimer = setTimeout(() => {
+      if (stroke || editing || document.hidden || snowPlayback.playing || $('save').disabled ||
+          redoStack.length || selector === 'angles') return scheduleSnow();
+      addSnow(true);
+    }, weather === 'heavy' ? 5500 : 12000);
+  }
+  function stopAccumulation() {
+    $('autoSnow').checked = false;
+    clearTimeout(snowTimer);
+  }
+  function changeWeather(next) {
+    weather = next;
+    snowWeather.set(weather, light);
+    press('[data-weather]', document.querySelector('[data-weather="' + weather + '"]'));
+    if (weather === 'off') stopAccumulation();
+    else scheduleSnow();
+  }
+  function addSnow(automatic) {
+    if (!snow || isEmpty() || stroke || editing || snowPlayback.playing) return;
+    const prev = last(undoStack);
+    const merge = automatic && prev.automatic;
+    const seed = rollScene();
+    const action = { kind: 'settle', seeds: merge ? prev.seeds.concat(seed) : [seed], automatic };
+    if (!merge) cache.remember(prev);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Crossfade only the presentation. Writing, exports and history use the
+      // newly settled physical bed from the first frame.
+      const before = document.createElement('canvas');
+      before.width = W;
+      before.height = H;
+      before.setAttribute('aria-hidden', 'true');
+      before.getContext('2d').drawImage(surface, 0, 0);
+      surface.after(before);
+      const animation = fade = before.animate([{ opacity: 1 }, { opacity: 0 }], automatic ? 2150 : 690);
+      animation.onfinish = animation.oncancel = () => {
+        before.remove();
+        if (fade === animation) fade = null;
+      };
+    }
+    const bounds = settleSnow(snow, [seed]);
+    if (merge) {
+      // Consecutive idle deposits are a single, reversible change.
+      cache.lights.clear();
+      action.view = prev.view;
+      undoStack[undoStack.length - 1] = action;
+      scheduleSnow();
+    } else history(action);
+    snow.render(bounds);
+    if (automatic && action.seeds.length >= 12) {
+      stopAccumulation();
+      notify('积雪已暂停，可撤销恢复笔迹');
+    }
+  }
+  document.addEventListener('pointerdown', () => fade?.cancel(), true);
+  document.addEventListener('keydown', () => fade?.cancel(), true);
+  document.addEventListener('visibilitychange', scheduleSnow);
+  for (const b of all('[data-weather]')) b.onclick = () => changeWeather(b.dataset.weather);
+  listen('settle', 'click', () => addSnow(false));
+  listen('autoSnow', 'change', () => {
+    if ($('autoSnow').checked && weather === 'off') changeWeather('light');
+    scheduleSnow();
+    if ($('autoSnow').checked) notify('停笔后新雪会逐层覆盖，撤销可恢复', 2300);
+  });
   listen('camera', 'click', () => panel('angles'));
   function setView(p, y) {
     pitch = p;
@@ -768,7 +851,9 @@
     $('value').textContent = $('width').value + ' px';
   });
   listen('undo', 'click', undo);
-  listen('play', 'click', playWriting);
+  listen('play', 'click', () => playWriting());
+  $('record').hidden = !snowPlayback.canRecord;
+  listen('record', 'click', () => playWriting(true));
   listen('redo', 'click', redo);
   listen('save', 'click', save);
   listen('clear', 'click', () => {

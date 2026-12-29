@@ -32,6 +32,7 @@
         shadows: snow.shadows,
         shade: snow.data.shade,
         outflow: pen.powder.outflow,
+        height: snow.data.height,
       });
       frame.mask = pen.stencil ? pen.getImageData(0, 0, w, h) : null;
       revisions.set(key, frame);
@@ -43,6 +44,7 @@
       const snow = this.snow,
         { camera, pen } = snow;
       snow.clear();
+      snow.setBed(frame.height);
       for (const k of keys) pen.powder[k].set(frame[k]);
       pen.powder.outflow = frame.outflow;
       if (frame.mask) {

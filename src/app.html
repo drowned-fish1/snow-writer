@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#e0ebf6">
-  <meta name="description" content="在雪地上手写、画画，或输入一句祝福。回放指尖留下的雪痕，换个角度，把作品存成图片。">
+  <meta name="description" content="在雪地上手写、画画，或输入一句祝福。看新雪慢慢盖住字迹，换个角度，把作品存成图片或视频。">
   <meta property="og:title" content="雪地写字 · Snow Writer">
   <meta property="og:description" content="动动指尖，在雪里写一句想说的话。">
   <meta property="og:image" content="https://drowned-fish1.github.io/snow-writer/docs/preview.jpg">
@@ -17,6 +17,7 @@
   <main aria-label="雪地写字模拟器">
     <canvas id="surface" aria-label="雪地画布，拖动即可手写"></canvas>
     <canvas id="draft" aria-hidden="true"></canvas>
+    <canvas id="weather" aria-hidden="true" width="1" height="1"></canvas>
     <canvas id="cursor" aria-hidden="true"></canvas>
 
     <header class="chrome">
@@ -25,7 +26,10 @@
         <div><h1>雪地写字</h1><span lang="en">SNOW WRITER</span></div>
       </div>
       <div class="actions">
-        <button id="play" class="glass" aria-label="书写回放" title="回放指尖轨迹 (R)"><i data-icon="player-play"></i><span>书写回放</span></button>
+        <div class="glass clips">
+          <button id="play" aria-label="书写回放" title="书写回放 (R)"><i data-icon="player-play"></i><span>回放</span></button>
+          <button id="record" aria-label="保存书写视频" title="重新播放并保存为视频"><i data-icon="video"></i><span>存视频</span></button>
+        </div>
         <div class="glass history">
           <button id="undo" title="撤销 (Ctrl + Z)" aria-label="撤销"><i data-icon="arrow-back-up"></i></button>
           <button id="redo" title="重做 (Ctrl + Shift + Z)" aria-label="重做"><i data-icon="arrow-forward-up"></i></button>
@@ -66,6 +70,15 @@
           <button data-cover="thin" aria-pressed="true">薄雪</button>
           <button data-cover="patchy" aria-pressed="false">斑驳</button>
           <button data-cover="deep" aria-pressed="false">厚雪</button>
+        </div>
+        <div class="choices snowpack snowfall" role="group" aria-label="飘雪强度">
+          <button data-weather="off" aria-pressed="true">不飘雪</button>
+          <button data-weather="light" aria-pressed="false">小雪</button>
+          <button data-weather="heavy" aria-pressed="false">大雪</button>
+        </div>
+        <div class="accumulation">
+          <label class="toggle" title="闲置时让新雪逐层盖住笔迹，撤销可恢复"><span>自动积雪</span><input id="autoSnow" type="checkbox"></label>
+          <button id="settle" title="让新雪落进笔迹，可撤销"><i data-icon="cloud-snow"></i>覆一层雪</button>
         </div>
         <label class="toggle">环境投影<input id="shadows" type="checkbox" checked></label>
         <div class="scene-roll">
@@ -162,6 +175,7 @@
       <button id="focus" class="glass" title="隐藏工具 (F)" aria-label="隐藏工具"><i data-icon="maximize"></i><i data-icon="minimize"></i></button>
     </div>
     <section class="glass" id="transport" aria-label="书写回放控制" hidden>
+      <span id="recordState" role="status" hidden>正在录制</span>
       <button id="pause" aria-label="暂停" title="暂停或继续 (空格)"><i data-icon="player-pause"></i><i data-icon="player-play"></i></button>
       <progress id="progress" aria-label="书写进度" value="0" max="1"></progress>
       <button id="pace" title="更改回放速度">1×</button>
@@ -176,9 +190,12 @@
   <script defer src="src/writing/skeleton.js"></script>
   <script defer src="src/writing/trajectory.js"></script>
   <script defer src="src/physics/finger.js"></script>
+  <script defer src="src/physics/settle.js"></script>
   <script defer src="src/render/camera.js"></script>
   <script defer src="src/render/snow.js"></script>
   <script defer src="src/render/export.js"></script>
+  <script defer src="src/render/weather.js"></script>
+  <script defer src="src/render/recorder.js"></script>
   <script defer src="src/writing/marks.js"></script>
   <script defer src="src/ui/history.js"></script>
   <script defer src="src/ui/playback.js"></script>

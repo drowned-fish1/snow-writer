@@ -1,6 +1,6 @@
 <h1 align="center">雪地写字　Snow&nbsp;Writer</h1>
 
-<p align="center">在雪里写一句话，存成一张明信片。</p>
+<p align="center">在雪里写一句话，看看新雪怎么把它一点点盖住。</p>
 
 <p align="center">
   <a href="https://drowned-fish1.github.io/snow-writer/"><img src="docs/try.svg" width="236" height="56" alt="在线试写，打开雪地写字模拟器"></a>
@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://github.com/drowned-fish1/snow-writer/archive/refs/heads/main.zip">离线版</a> ·
   <a href="#怎么写">怎么写</a> ·
+  <a href="#看新雪盖住笔迹">积雪对比</a> ·
   <a href="docs/how-it-works.md">模拟原理</a> ·
   <a href="#english">English</a>
 </p>
@@ -45,8 +46,9 @@
 2. **也可以输入文字**。点「文字」，第一行写名字，第二行写祝福。打开「配小画」会随机选一套，点主题名可以直接选，点右边的交叉箭头可以随机换一套。「重写」保留主题，改变字迹和小画的细节。
 3. **摆好位置**。按住雪面可暂时隐藏面板，拖动调整位置。点「写在雪上」确认。第一次输入会替换初始示例，之后的文字会叠加到已有笔迹上。
 4. **拍下来**。在「场景」里换薄雪、斑驳或厚雪，试试阴天、夕照和蓝调。点「视角」调整拍摄角度，点「保存图片」导出当前画面的高清 PNG。
+5. **存视频**。点右上角「存视频」，模拟器会用两倍速重放书写和覆雪过程，最后停留约一秒。视频只收录雪面、笔迹和飘雪，无声。录制时请保持页面在前台，按 `Esc`、点关闭或改变窗口大小会取消录制。
 
-文字、笔迹和图片都在浏览器里处理。**刷新或关闭页面会重置画布，记得先保存作品。**
+支持录制的浏览器会优先保存 MP4，也可能保存为 WebM。没有可用编码器时会隐藏「存视频」。所有处理都在浏览器里完成。**刷新或关闭页面会重置画布，记得先保存作品。**
 
 <details>
 <summary>回放、视角和快捷键</summary>
@@ -64,6 +66,22 @@
 视角有俯视、斜俯、左侧和右侧四个预设，倾角可调 0° 至 48°，偏角可调 −38° 至 38°。侧拍时边缘补出的雪面只能观看，切回俯视就能写到原画布的四角。
 
 </details>
+
+## 看新雪盖住笔迹
+
+同一幅「想你了」，同一个角度。留意「你」字右下角的点和爱心的两侧，浅处已经断开时，深处还能看到沟底。
+
+<table>
+  <tr>
+    <td width="33%" align="center"><a href="docs/fresh.jpg"><img src="docs/fresh.jpg" alt="刚写好的想你了和爱心"></a><br>刚写好</td>
+    <td width="33%" align="center"><a href="docs/coat2.jpg"><img src="docs/coat2.jpg" alt="两层新雪落进笔画"></a><br>覆雪两层</td>
+    <td width="33%" align="center"><a href="docs/coat5.jpg"><img src="docs/coat5.jpg" alt="五层新雪后部分浅笔画已经被覆盖"></a><br>覆雪五层</td>
+  </tr>
+</table>
+
+「场景」里的飘雪和自动积雪默认都关着。选「小雪」或「大雪」能看到随风飘落的雪花，字迹会一直保留。点「覆一层雪」可以手动加一层，再划一笔，试试把沟里的松雪推开。
+
+打开「自动积雪」后，停笔时小雪约每 12 秒覆一层，大雪约每 5.5 秒覆一层。连续自动覆雪 12 层后会暂停。点一次撤销就能撤回这段连续的自动积雪，手动覆雪则逐层撤销。
 
 ## 离线使用与开发
 
@@ -83,14 +101,14 @@ npm run dev
 | 命令 | 用途 |
 | --- | --- |
 | `npm run build` | 生成入口页面及可独立分发的 `dist` 目录 |
-| `npm test` | 验证积雪模拟、书写、配小画、回放、触屏、视角和图片导出 |
+| `npm test` | 验证书写、配小画、飘雪与回填、回放、触屏、视角和图片与视频导出 |
 | `npm run benchmark` | 测量加载、切换光照、撤销和手写耗时，结果保存在 `output/benchmark` |
 
 [模拟原理、代码结构与研究参考](docs/how-it-works.md)
 
 ## English
 
-[**Try Snow Writer in your browser**](https://drowned-fish1.github.io/snow-writer/). Draw in the snow with a mouse, finger or stylus. Type a greeting, choose one of six hand-drawn themes, replay the strokes and save a PNG from your favorite angle. Everything runs locally. For offline use, unzip the project and open `index.html` with the `src` folder beside it.
+[**Try Snow Writer in your browser**](https://drowned-fish1.github.io/snow-writer/). Draw in the snow with a mouse, finger or stylus. Type a greeting, choose one of six hand-drawn themes and watch fresh snow settle into the strokes. Save a PNG from your favorite angle or export a silent replay as MP4 or WebM in supported browsers. Everything runs locally. For offline use, unzip the project and open `index.html` with the `src` folder beside it.
 
 ## 许可证
 

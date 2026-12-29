@@ -18,6 +18,12 @@
       clear() {},
     };
     for (const a of actions) {
+      // Settling changes the current snow, so replay it at its place in
+      // the sequence instead of trying to trace it on a blank canvas.
+      if (a.kind === 'settle') {
+        for (const seed of a.seeds) list.push({ action: { kind: 'settle', seeds: [seed] } });
+        continue;
+      }
       recorder.stencil = false;
       lifts = [];
       paint(recorder, a);
@@ -36,22 +42,43 @@
         time = m.start + Math.max(55, last(a)[4] - a[0][4]);
         m.cursor = 0;
       } else {
-        m.start = time + 80;
-        time = m.start + 75;
+        const layer = m.action.kind === 'settle';
+        m.start = time + (layer ? 640 : 80);
+        time = m.start + (layer ? 410 : 75);
       }
     }
     return { list, duration: time + 380 };
+  }
+  function copySurface(snow, target) {
+    if (!target) {
+      const layer = document.createElement('canvas');
+      layer.width = snow.w;
+      layer.height = snow.h;
+      target = layer.getContext('2d', { alpha: false });
+    }
+    target.drawImage(snow.canvas, 0, 0);
+    return target;
   }
   function run(v, t) {
     const snow = v.snow,
       powder = snow.pen.powder;
     let full = false;
+    if (v.fadeUntil && t >= v.fadeUntil) {
+      snow.ctx.drawImage(v.after.canvas, 0, 0);
+      v.fadeUntil = 0;
+    }
     while (v.index < v.list.length) {
       const m = v.list[v.index];
       if (t < m.start) break;
       if (m.action) {
-        v.paint(snow.pen, m.action);
-        full = true;
+        const settling = m.action.kind === 'settle';
+        if (settling) v.before = copySurface(snow, v.before);
+        const bounds = v.paint(snow.pen, m.action);
+        if (settling) {
+          snow.render(bounds);
+          v.after = copySurface(snow, v.after);
+          v.fadeUntil = m.end;
+        } else full = true;
         v.index++;
         continue;
       }
@@ -66,6 +93,14 @@
     }
     if (full) snow.render();
     else if (powder.dirty) snow.render(powder.dirty);
+    if (v.fadeUntil) {
+      const alpha = Math.min(1, (v.fadeUntil - t) / 410);
+      snow.ctx.drawImage(v.after.canvas, 0, 0);
+      snow.ctx.save();
+      snow.ctx.globalAlpha = alpha;
+      snow.ctx.drawImage(v.before.canvas, 0, 0);
+      snow.ctx.restore();
+    }
     powder.dirty = null;
     $('progress').value = Math.min(1, t / v.duration);
   }
@@ -74,15 +109,37 @@
     if (!v || v.paused) return;
     const dt = v.stamp ? Math.min(85, now - v.stamp) : 0;
     v.stamp = now;
-    v.elapsed += dt * speed;
-    run(v, v.elapsed);
-    if (v.elapsed >= v.duration) stop(true);
-    else pending = requestAnimationFrame(tick);
+    v.elapsed += dt * (v.capture ? 2 : speed);
+    try {
+      run(v, v.elapsed);
+      if (v.capture) {
+        v.capture.draw(now);
+        if (v.elapsed >= v.duration) {
+          $('recordState').textContent = '正在保存';
+          v.capture.finish();
+          return;
+        }
+      } else if (v.elapsed >= v.duration) return stop(true);
+    } catch (error) {
+      if (!v.capture) throw error;
+      return v.failure();
+    }
+    pending = requestAnimationFrame(tick);
   }
-  function start(snow, actions, paint, restore) {
+  function recordingControls(record) {
+    $('recordState').hidden = !record;
+    $('pause').hidden = $('pace').hidden = record;
+    const label = record ? '取消录制' : '退出回放';
+    $('stop').title = label + ' (Esc)';
+    $('stop').setAttribute('aria-label', label);
+  }
+  function start(snow, actions, paint, restore, options = {}) {
     if (video || !actions.length) return;
+    const { record = false, notify = () => {} } = options;
+    if (record && !SnowRecorder.supported) return notify('此浏览器不支持录制视频');
     const track = compile(actions, paint);
-    video = { ...track, snow, paint, restore, index: 0, elapsed: 0, paused: false, stamp: 0 };
+    const v = { ...track, snow, paint, restore, index: 0, elapsed: 0, paused: false, stamp: 0, record, notify };
+    video = v;
     document.body.classList.add('playback');
     $('transport').hidden = false;
     $('progress').value = 0;
@@ -90,6 +147,27 @@
     $('pause').setAttribute('aria-label', '暂停');
     snow.clear();
     snow.render();
+    if (record) {
+      const done = (format) => {
+        if (video !== v) return;
+        stop(true);
+        notify('已生成 ' + format + ' 视频');
+      };
+      v.failure = () => {
+        if (video !== v) return;
+        stop(false);
+        notify('录制失败，请重试或更换浏览器', 3000);
+      };
+      try {
+        recordingControls(true);
+        $('recordState').textContent = '正在录制';
+        v.duration += 2000; // one more second on the final frame at 2×
+        v.capture = new SnowRecorder(snow.canvas, done, v.failure);
+        v.capture.draw(performance.now());
+      } catch {
+        return v.failure();
+      }
+    }
     pending = requestAnimationFrame(tick);
   }
   function stop(complete = false) {
@@ -97,12 +175,17 @@
     cancelAnimationFrame(pending);
     const v = video;
     video = null;
+    if (v.record) {
+      recordingControls(false);
+      v.capture?.dispose();
+      if (!complete) v.notify('已取消录制');
+    }
     $('transport').hidden = true;
     document.body.classList.remove('playback');
     if (!complete) v.restore();
   }
   function pause() {
-    if (!video) return;
+    if (!video || video.capture) return;
     video.paused = !video.paused;
     $('pause').classList.toggle('paused', video.paused);
     $('pause').setAttribute('aria-label', video.paused ? '继续' : '暂停');
@@ -122,6 +205,12 @@
     start,
     stop,
     pause,
+    get canRecord() {
+      return SnowRecorder.supported;
+    },
+    get recording() {
+      return !!video?.capture;
+    },
     get playing() {
       return !!video;
     },

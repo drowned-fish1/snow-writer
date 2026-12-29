@@ -238,7 +238,7 @@
         }
       }
     }
-    return { height, grain, drift, crumb, chop, supported, texture, substrate, baseTone };
+    return { height, grain, drift, crumb, chop, supported, texture, substrate, baseTone, patchy };
   }
 
   // Unsigned distance to the opposite side of the binary mask. The small
@@ -348,6 +348,7 @@
       this.pen = this.mask.getContext('2d', { willReadFrequently: true });
       this.unit = unit;
       this.data = data || field(this.w, this.h, unit, seed, cover);
+      this.originalHeight = this.data.height;
       this.pen.powder = new SnowFinger.Powder(this.w, this.h, unit, this.data);
       this.work = Array.from({ length: 4 }, () => new Float32Array(this.w * this.h));
       this.light = 'day';
@@ -361,52 +362,43 @@
     }
 
     clear() {
+      this.setBed(this.originalHeight);
       this.pen.clearRect(0, 0, this.w, this.h);
       this.pen.powder.clear();
       this.pen.stencil = false;
     }
-    render(bounds, blank = false) {
-      if (!blank) this.pen.powder.dirty = null;
-      const W = this.w,
-        H = this.h,
-        s = this.unit;
-      // Extra border for the distance transform and shadow rays.
-      const pad = Math.ceil(36 * s + 3),
-        outer = Math.ceil(39 * s + 3);
-      let x0 = 0,
-        y0 = 0,
-        x1 = W,
-        y1 = H;
-      if (bounds) {
-        x0 = Math.max(0, Math.floor(bounds[0] - pad));
-        y0 = Math.max(0, Math.floor(bounds[1] - pad));
-        x1 = Math.min(W, Math.ceil(bounds[2] + pad));
-        y1 = Math.min(H, Math.ceil(bounds[3] + pad));
+    // The same height calculation serves both lighting and snowfall. Convert
+    // stamped shapes to movable powder just before the first coat settles.
+    bakeImpressions() {
+      if (!this.pen.stencil) return;
+      this.shape(0, 0, this.w, this.h, false);
+      const [distance, z] = this.work;
+      const { depth, heaps } = this.pen.powder;
+      for (let i = 0; i < depth.length; i++) {
+        if (distance[i] > 19 * this.unit) continue;
+        const offset = this.data.height[i] - z[i];
+        depth[i] = Math.max(0, offset);
+        heaps[i] = Math.max(0, -offset);
       }
-      if (x1 <= x0 || y1 <= y0) return;
-      const left = Math.max(0, x0 - outer),
-        top = Math.max(0, y0 - outer);
-      const w = Math.min(W, x1 + outer) - left,
-        h = Math.min(H, y1 + outer) - top;
+      this.pen.clearRect(0, 0, this.w, this.h);
+      this.pen.stencil = false;
+    }
+    setBed(height) {
+      if (height === this.data.height) return;
+      this.data.height = height;
+      this.camera.back = null;
+    }
+    shape(left, top, w, h, blank) {
+      const { w: W, h: H, unit: s } = this;
       const alpha = !blank && this.pen.stencil ? this.pen.getImageData(left, top, w, h).data : null;
-      const [d, z, cut, tmp] = this.work;
+      const [d, z, cut] = this.work;
       if (alpha) distance(alpha, w, h, d);
       else d.fill(1024, 0, w * h);
       // A single read-only zero buffer is sufficient for a clean background.
       const empty = blank ? new Uint8Array(W * H) : null;
       const pressed = empty || this.pen.powder.depth,
         heaps = empty || this.pen.powder.heaps;
-      const {
-        height,
-        grain,
-        drift,
-        crumb,
-        chop,
-        shade: projected,
-        supported,
-        texture,
-        substrate,
-      } = this.data;
+      const { height, drift, crumb, chop, supported } = this.data;
       for (let y = 0; y < h; y++) {
         let k = y * w,
           i = (y + top) * W + left;
@@ -466,6 +458,44 @@
           } else if (pit === 0) z[k] = Math.max(z[k], height[i] + ridge);
         }
       }
+      return heaps;
+    }
+    render(bounds, blank = false) {
+      if (!blank) this.pen.powder.dirty = null;
+      const W = this.w,
+        H = this.h,
+        s = this.unit;
+      // Extra border for the distance transform and shadow rays.
+      const pad = Math.ceil(36 * s + 3),
+        outer = Math.ceil(39 * s + 3);
+      let x0 = 0,
+        y0 = 0,
+        x1 = W,
+        y1 = H;
+      if (bounds) {
+        x0 = Math.max(0, Math.floor(bounds[0] - pad));
+        y0 = Math.max(0, Math.floor(bounds[1] - pad));
+        x1 = Math.min(W, Math.ceil(bounds[2] + pad));
+        y1 = Math.min(H, Math.ceil(bounds[3] + pad));
+      }
+      if (x1 <= x0 || y1 <= y0) return;
+      const left = Math.max(0, x0 - outer),
+        top = Math.max(0, y0 - outer);
+      const w = Math.min(W, x1 + outer) - left,
+        h = Math.min(H, y1 + outer) - top;
+      const heaps = this.shape(left, top, w, h, blank);
+      const [d, z, cut, tmp] = this.work;
+      const {
+        height,
+        grain,
+        drift,
+        crumb,
+        chop,
+        shade: projected,
+        supported,
+        texture,
+        substrate,
+      } = this.data;
 
       // Fresh powder crumbles into small rounded facets. Relax only disturbed
       // cells. The undisturbed field and the shaft of each trench stay sharp.
